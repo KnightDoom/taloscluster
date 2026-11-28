@@ -57,6 +57,9 @@ spec:
                   httpGet:
                     path: /
                     port: *port
+                    httpHeaders:
+                      - name: Host
+                        value: "ngx.${SECRET_DOMAIN}"
                   initialDelaySeconds: 30
                   periodSeconds: 10
                   timeoutSeconds: 5
