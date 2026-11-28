@@ -1,0 +1,104 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: plex-stream-proxy
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: plex-stream-proxy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: plex-stream-proxy
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: nginx
+          image: ghcr.io/nginx/nginx-unprivileged:1.30.6-alpine
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            tcpSocket:
+              port: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nginx/conf.d
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: plex-stream-proxy
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: plex-stream-proxy
+spec:
+  selector:
+    app.kubernetes.io/component: plex-stream-proxy
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: plex-streams-internal
+spec:
+  ingressClassName: internal
+  rules:
+    - host: plex.${SECRET_DOMAIN}
+      http:
+        paths:
+          - path: /library/streams
+            pathType: Prefix
+            backend:
+              service:
+                name: plex-stream-proxy
+                port:
+                  name: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: plex-streams-external
+  annotations:
+    external-dns.kubernetes.io/target: "external.${SECRET_DOMAIN}"
+spec:
+  ingressClassName: external
+  rules:
+    - host: pk.${SECRET_DOMAIN}
+      http:
+        paths:
+          - path: /library/streams
+            pathType: Prefix
+            backend:
+              service:
+                name: plex-stream-proxy
+                port:
+                  name: http

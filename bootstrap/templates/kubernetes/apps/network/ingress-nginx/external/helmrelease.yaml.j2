@@ -28,8 +28,7 @@ spec:
   values:
     fullnameOverride: ingress-nginx-external
     controller:
-      allow-snippet-annotations: "true"
-      #allowSnippetAnnotations: "true"
+      allowSnippetAnnotations: false
       service:
         annotations:
           external-dns.kubernetes.io/hostname: "external.${SECRET_DOMAIN}"
@@ -49,8 +48,8 @@ spec:
         client-body-buffer-size: 100M
         client-body-timeout: 120
         client-header-timeout: 120
-        annotations-risk-level: "Critical"
-        allow-snippet-annotations: "true"
+        annotations-risk-level: "High"
+        allow-snippet-annotations: "false"
         proxy-buffer-size: "16k"
         proxy-buffers: "4 16k"
         proxy-busy-buffers-size: "32k"

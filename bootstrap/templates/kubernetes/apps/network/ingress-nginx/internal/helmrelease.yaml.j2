@@ -25,12 +25,10 @@ spec:
   values:
     fullnameOverride: ingress-nginx-internal
     controller:
-      #allowSnippetAnnotations: "true"
-      allow-snippet-annotations: "true"
+      allowSnippetAnnotations: false
       service:
         annotations:
           lbipam.cilium.io/ips: "#{ bootstrap_cloudflare.ingress_vip }#"
-          nginx.ingress.kubernetes.io/configuration-snippet: "real_ip_header CF-Connecting-IP;"
         externalTrafficPolicy: "#{ 'Local' if bgp.enabled else 'Cluster' }#"
       ingressClassResource:
         name: internal
@@ -51,9 +49,9 @@ spec:
         proxy-buffer-size: "16k"
         proxy-buffers: "4 16k"
         proxy-busy-buffers-size: "32k"
-        allow-snippet-annotations: "true"
+        allow-snippet-annotations: "false"
         hsts-max-age: 31449600
-        annotations-risk-level: "Critical"
+        annotations-risk-level: "High"
         keep-alive-requests: 10000
         keep-alive: 120
         log-format-escape-json: "true"

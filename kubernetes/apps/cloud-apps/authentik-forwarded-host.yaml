@@ -1,0 +1,8 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authentik-forwarded-host
+  namespace: cloud-apps
+data:
+  X-Forwarded-Host: "$http_host"

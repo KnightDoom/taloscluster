@@ -129,8 +129,7 @@ spec:
             https://sso2.${SECRET_DOMAIN}/outpost.goauthentik.io/start?rd=$scheme://$http_host$escaped_request_uri
           nginx.ingress.kubernetes.io/auth-response-headers: |-
             Set-Cookie,X-authentik-username,X-authentik-groups,X-authentik-entitlements,X-authentik-email,X-authentik-name,X-authentik-uid
-          nginx.ingress.kubernetes.io/auth-snippet: |
-            proxy_set_header X-Forwarded-Host $http_host;
+          nginx.ingress.kubernetes.io/auth-proxy-set-headers: cloud-apps/authentik-forwarded-host
         hosts:
           - host: "{{ .Release.Name }}.${SECRET_DOMAIN}"
             paths:
@@ -141,60 +140,32 @@ spec:
       assets:
         className: external
         annotations:
-        # - nginx.ingress.kubernetes.io/app-root: /tasks
           external-dns.kubernetes.io/target: "external.${SECRET_DOMAIN}"
-          nginx.ingress.kubernetes.io/configuration-snippet: |
-            rewrite ^/registerSW\.js$ /assets/registerSW.js break;
-            rewrite ^/sw\.js$ /assets/sw.js break;
-            rewrite ^/(workbox-[^/]+\.js)$ /assets/$1 break;
         hosts:
           - host: tasks.${SECRET_DOMAIN}
             paths:
-              - path: /manifest.webmanifest
-                pathType: Exact
+              # The service-worker rewrite enables regex matching for this host.
+              # Keep public assets case-sensitive and match complete path segments.
+              - path: '/(?-i:manifest\.webmanifest|favicon\.ico)$'
+                pathType: ImplementationSpecific
                 service:
                   identifier: app
                   port: http
-
-              - path: /favicon.ico
-                pathType: Exact
+              - path: '/(?-i:assets|api/static|static|icons)(/|$)'
+                pathType: ImplementationSpecific
                 service:
                   identifier: app
                   port: http
-              - path: /workbox-
-                pathType: Prefix
-                service:
-                  identifier: app
-                  port: http
-              - path: /assets
-                pathType: Prefix
-                service:
-                  identifier: app
-                  port: http
-              - path: /api/static
-                pathType: Prefix
-                service:
-                  identifier: app
-                  port: http
-              - path: /static
-                pathType: Prefix
-                service:
-                  identifier: app
-                  port: http
-              - path: /icons
-                pathType: Prefix
-                service:
-                  identifier: app
-                  port: http
-
-              - path: /registerSW.js
-                pathType: Exact
-                service:
-                  identifier: app
-                  port: http
-
-              - path: /sw.js
-                pathType: Exact
+      service-worker:
+        className: external
+        annotations:
+          external-dns.kubernetes.io/target: "external.${SECRET_DOMAIN}"
+          nginx.ingress.kubernetes.io/rewrite-target: /assets/$1
+        hosts:
+          - host: tasks.${SECRET_DOMAIN}
+            paths:
+              - path: '/((?-i:registerSW\.js|sw\.js|workbox-[^/]+\.js))$'
+                pathType: ImplementationSpecific
                 service:
                   identifier: app
                   port: http
