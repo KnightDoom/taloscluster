@@ -1,0 +1,179 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app firefly-plaid-connector
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: app-template
+      version: 5.3.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  values:
+    controllers:
+      connector:
+        # Keep every SQLite writer on one Pod and stop it before replacement.
+        replicas: 1
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          admin:
+            image: &image
+              repository: ghcr.io/knightdoom/plaid-fireflydataimporter-connector
+              tag: 2026.48.6@sha256:239b420bca3cb16500d92556d5647445c1091c25116b30410d1d1ef4e15ff97f
+            command: [python, /app/connector_service.py, admin]
+            envFrom: &config
+              - configMapRef:
+                  name: *app
+            env:
+              ADMIN_PASSWORD_HASH_FILE: /run/connector-admin-secrets/admin_password_hash
+            probes:
+              liveness: &admin-probe
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: &admin-port 8080
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+              readiness: *admin-probe
+            securityContext: &container-security
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: [ALL] }
+            resources:
+              requests:
+                cpu: 50m
+                memory: 128Mi
+              limits:
+                memory: 512Mi
+          webhook:
+            image: *image
+            command: [python, /app/connector_service.py, webhook]
+            envFrom: *config
+            probes:
+              liveness: &webhook-probe
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: &webhook-port 8081
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+              readiness: *webhook-probe
+            securityContext: *container-security
+            resources:
+              requests:
+                cpu: 50m
+                memory: 64Mi
+              limits:
+                memory: 256Mi
+          worker:
+            image: *image
+            # Allow the importer cron to archive CSVs in the bank directories.
+            command: [sh, -c, "umask 0002; exec python /app/connector_service.py worker"]
+            envFrom: *config
+            securityContext: *container-security
+            resources:
+              requests:
+                cpu: 100m
+                memory: 256Mi
+              limits:
+                memory: 1Gi
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        supplementalGroups: [100]
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+    service:
+      admin:
+        controller: connector
+        ports:
+          http:
+            port: *admin-port
+      webhook:
+        controller: connector
+        ports:
+          http:
+            port: *webhook-port
+    ingress:
+      admin:
+        className: internal
+        labels:
+          ingress-class: internal
+        annotations:
+          nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+        hosts:
+          - host: firefly-plaid.${SECRET_DOMAIN}
+            paths:
+              - path: /
+                pathType: Prefix
+                service:
+                  identifier: admin
+                  port: http
+      webhook:
+        className: external
+        labels:
+          ingress-class: external
+        annotations:
+          external-dns.kubernetes.io/target: external.${SECRET_DOMAIN}
+          nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+        hosts:
+          - host: firefly-plaid-hooks.${SECRET_DOMAIN}
+            paths:
+              - path: /webhooks/plaid
+                pathType: Exact
+                service:
+                  identifier: webhook
+                  port: http
+    persistence:
+      config:
+        existingClaim: firefly-plaid-config
+        globalMounts:
+          - path: /config
+      exports:
+        type: nfs
+        server: 192.168.86.9
+        path: /BackedStorage/firefly
+        globalMounts:
+          - path: /exports
+            subPath: uploads
+      runtime-secrets:
+        type: secret
+        name: firefly-plaid-runtime
+        defaultMode: 0440
+        globalMounts:
+          - path: /run/secrets
+            readOnly: true
+      admin-secrets:
+        type: secret
+        name: firefly-plaid-admin
+        defaultMode: 0440
+        advancedMounts:
+          connector:
+            admin:
+              - path: /run/connector-admin-secrets
+                readOnly: true
+      tmp:
+        type: emptyDir
+        medium: Memory
+        sizeLimit: 64Mi
+        globalMounts:
+          - path: /tmp

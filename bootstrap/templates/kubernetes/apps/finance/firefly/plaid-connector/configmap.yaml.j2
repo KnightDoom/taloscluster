@@ -1,0 +1,16 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: firefly-plaid-connector
+data:
+  ADMIN_AUTH_MODE: local
+  ADMIN_ORIGIN: https://firefly-plaid.${SECRET_DOMAIN}
+  PLAID_ENV: sandbox
+  PLAID_WEBHOOK_URL: https://firefly-plaid-hooks.${SECRET_DOMAIN}/webhooks/plaid
+  STATE_DB: /config/state.sqlite
+  EXPORT_ROOT: /exports
+  CONNECTOR_KEY_FILE: /run/secrets/connector_key
+  PLAID_CLIENT_ID_FILE: /run/secrets/plaid_client_id
+  PLAID_SECRET_FILE: /run/secrets/plaid_secret
+  TMPDIR: /tmp

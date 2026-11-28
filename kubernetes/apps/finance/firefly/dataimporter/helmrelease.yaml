@@ -138,6 +138,8 @@ spec:
         runAsUser: 1000
         runAsGroup: 1000
         fsGroup: 1000
+        # The Plaid connector publishes imports under the shared NFS group.
+        supplementalGroups: [100]
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile: { type: RuntimeDefault }
     service:
