@@ -5,6 +5,7 @@ metadata:
   name: &app firefly-plaid-connector
 spec:
   interval: 30m
+  timeout: 15m
   chart:
     spec:
       chart: app-template
@@ -27,18 +28,83 @@ spec:
         replicas: 1
         strategy: Recreate
         annotations:
-          reloader.stakater.com/auto: "true"
-        containers:
-          admin:
+          configmap.reloader.stakater.com/reload: *app
+          secret.reloader.stakater.com/reload: firefly-plaid-runtime,firefly-plaid-admin
+        initContainers:
+          check-secrets:
             image: &image
               repository: ghcr.io/knightdoom/plaid-fireflydataimporter-connector
               tag: 2026.48.6@sha256:239b420bca3cb16500d92556d5647445c1091c25116b30410d1d1ef4e15ff97f
-            command: [python, /app/connector_service.py, admin]
             envFrom: &config
               - configMapRef:
                   name: *app
-            env:
+            env: &admin-env
               ADMIN_PASSWORD_HASH_FILE: /run/connector-admin-secrets/admin_password_hash
+            command: [python, -u, -c]
+            args:
+              - |
+                from time import monotonic, sleep
+
+                from cryptography.fernet import Fernet
+                from service_store import setting
+
+                def secret_errors():
+                    errors = []
+                    for name in ("CONNECTOR_KEY", "ADMIN_PASSWORD_HASH"):
+                        try:
+                            value = setting(name)
+                        except (OSError, UnicodeError):
+                            errors.append(f"{name} could not be read from its configured file.")
+                            continue
+
+                        if not value.strip():
+                            errors.append(f"{name} is missing or empty.")
+                        elif name == "CONNECTOR_KEY":
+                            try:
+                                Fernet(value.encode())
+                            except ValueError:
+                                errors.append("CONNECTOR_KEY is not a valid Fernet key.")
+                    return errors
+
+                errors = secret_errors()
+                if errors:
+                    wait_seconds = 600
+                    deadline = monotonic() + wait_seconds
+                    print(
+                        f"Waiting up to {wait_seconds // 60} minutes for connector credentials.\n"
+                        + "\n".join(errors)
+                    )
+                    print(
+                        "For a new installation, run 'python src/connector_service.py init --directory "
+                        "<private-directory>' from a connector checkout on a trusted workstation. "
+                        "See PLAID-ENVIRONMENTS.md for the Docker command. Save connector_key and "
+                        "admin_password_hash as hidden fields in the firefly-plaid-connector Bitwarden item. "
+                        "For existing SQLite state, recover its original connector_key. Check that the "
+                        "firefly-plaid-runtime and firefly-plaid-admin ExternalSecrets have synced."
+                    )
+                    while errors:
+                        remaining = deadline - monotonic()
+                        if remaining <= 0:
+                            raise SystemExit("Timed out waiting for connector credentials.\n" + "\n".join(errors))
+                        sleep(min(5, remaining))
+                        errors = secret_errors()
+                    print("Connector credentials are ready. Starting the app.")
+            securityContext: &container-security
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: [ALL] }
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+        containers:
+          admin:
+            image: *image
+            command: [python, /app/connector_service.py, admin]
+            envFrom: *config
+            env: *admin-env
             probes:
               liveness: &admin-probe
                 enabled: true
@@ -49,10 +115,7 @@ spec:
                   periodSeconds: 30
                   timeoutSeconds: 5
               readiness: *admin-probe
-            securityContext: &container-security
-              allowPrivilegeEscalation: false
-              readOnlyRootFilesystem: true
-              capabilities: { drop: [ALL] }
+            securityContext: *container-security
             resources:
               requests:
                 cpu: 50m
@@ -156,21 +219,29 @@ spec:
           - path: /exports
             subPath: uploads
       runtime-secrets:
-        type: secret
-        name: firefly-plaid-runtime
+        # Let the init container report missing fields before startup.
+        type: projected
         defaultMode: 0440
+        sources:
+          - secret:
+              name: firefly-plaid-runtime
+              optional: true
         globalMounts:
           - path: /run/secrets
             readOnly: true
       admin-secrets:
-        type: secret
-        name: firefly-plaid-admin
+        type: projected
         defaultMode: 0440
+        sources:
+          - secret:
+              name: firefly-plaid-admin
+              optional: true
         advancedMounts:
           connector:
-            admin:
+            admin: &admin-secret-mount
               - path: /run/connector-admin-secrets
                 readOnly: true
+            check-secrets: *admin-secret-mount
       tmp:
         type: emptyDir
         medium: Memory

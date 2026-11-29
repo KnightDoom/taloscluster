@@ -6,6 +6,50 @@ real banks and transactions. Each environment has its own API secret and Items.
 Link the banks again in the target environment to obtain its access tokens.
 [Plaid API environments](https://plaid.com/docs/api/) · [Plaid API keys](https://plaid.com/docs/quickstart/)
 
+## Bootstrap the connector secrets
+
+On a trusted workstation with Docker, run the connector’s interactive initializer
+and choose an admin password of at least 12 characters. It writes a Fernet key
+and a password hash into a private directory.
+
+```sh
+secret_dir=$(mktemp -d "$HOME/plaid-firefly-secrets.XXXXXX")
+docker run --rm -it --user "$(id -u):$(id -g)" \
+  --mount "type=bind,source=$secret_dir,target=/secrets" \
+  --entrypoint python \
+  ghcr.io/knightdoom/plaid-fireflydataimporter-connector:2026.48.6 \
+  /app/connector_service.py init --directory /secrets
+printf 'Secret files are in %s\n' "$secret_dir"
+```
+
+Store each file’s contents as a hidden custom field with the matching name,
+`connector_key` or `admin_password_hash`, on the `firefly-plaid-connector`
+Bitwarden item. Keep the chosen sign-in password in your password manager.
+Preserve the original `connector_key` when reusing an existing SQLite database.
+The same Bitwarden item also needs `plaid_client_id` and `plaid_secret` for its
+runtime ExternalSecret to sync. [Connector setup guide](https://github.com/KnightDoom/Plaid-FireflyDataImporter-Connector/blob/482dc85/docs/service.md#build-and-bootstrap)
+
+If either bootstrap field is missing, the init container keeps the Pod in `Init`
+and checks the mounted files every five seconds for up to ten minutes. Follow
+its log while you generate and store the values.
+
+```sh
+mise exec -- kubectl -n finance logs -f deployment/firefly-plaid-connector -c check-secrets
+```
+
+After saving the Bitwarden item, request a refresh and check that both
+ExternalSecrets are ready. The Pod starts automatically once the files arrive.
+[External Secrets manual refresh](https://external-secrets.io/latest/api/externalsecret/#manual-refresh)
+
+```sh
+mise exec -- kubectl -n finance annotate externalsecret firefly-plaid-runtime firefly-plaid-admin \
+  force-sync="$(date +%s)" --overwrite
+mise exec -- kubectl -n finance get externalsecret firefly-plaid-runtime firefly-plaid-admin
+```
+
+If the wait times out, the init process exits with an error and Kubernetes retries
+it while the Pod exists. [Kubernetes init container lifecycle](https://kubernetes.io/docs/concepts/workloads/pods/init-containers/#detailed-behavior)
+
 ## Prepare the target environment
 
 - For Production, confirm that the Plaid Dashboard grants Production access to
