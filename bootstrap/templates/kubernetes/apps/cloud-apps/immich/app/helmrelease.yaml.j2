@@ -5,6 +5,7 @@ metadata:
   name: immich
 spec:
   interval: 30m
+  timeout: 15m
   chart:
     spec:
       chart: app-template
@@ -62,13 +63,22 @@ spec:
               - secretRef:
                   name: immich-db-secret
             probes:
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: &ping
+                    path: /api/server/ping
+                    port: *port
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  # Immich can rebuild its vector indexes before opening the port.
+                  failureThreshold: 54
               liveness: &probes
                 enabled: true
                 custom: true
                 spec:
-                  httpGet:
-                    path: /server-info/ping
-                    port: *port
+                  httpGet: *ping
                   initialDelaySeconds: 15
                   periodSeconds: 10
                   timeoutSeconds: 10
