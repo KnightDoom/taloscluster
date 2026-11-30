@@ -17,7 +17,7 @@ secret_dir=$(mktemp -d "$HOME/plaid-firefly-secrets.XXXXXX")
 docker run --rm -it --user "$(id -u):$(id -g)" \
   --mount "type=bind,source=$secret_dir,target=/secrets" \
   --entrypoint python \
-  ghcr.io/knightdoom/plaid-fireflydataimporter-connector:2026.48.6 \
+  ghcr.io/knightdoom/plaid-fireflydataimporter-connector:2026.49.1 \
   /app/connector_service.py init --directory /secrets
 printf 'Secret files are in %s\n' "$secret_dir"
 ```
