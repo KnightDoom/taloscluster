@@ -160,9 +160,9 @@ spec:
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
-        runAsGroup: 10001
+        # The NFS server grants export writes when GID 100 is the primary group.
+        runAsGroup: 100
         fsGroup: 10001
-        supplementalGroups: [100]
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile: { type: RuntimeDefault }
     service:

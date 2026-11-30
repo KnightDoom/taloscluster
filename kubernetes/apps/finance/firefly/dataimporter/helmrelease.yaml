@@ -136,10 +136,9 @@ spec:
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
-        runAsGroup: 1000
+        # The NFS server grants export writes when GID 100 is the primary group.
+        runAsGroup: 100
         fsGroup: 1000
-        # The Plaid connector publishes imports under the shared NFS group.
-        supplementalGroups: [100]
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile: { type: RuntimeDefault }
     service:
