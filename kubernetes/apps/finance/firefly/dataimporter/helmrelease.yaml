@@ -41,7 +41,7 @@ spec:
           app:
             image:
               repository: fireflyiii/data-importer
-              tag: version-2.3.7
+              tag: version-2.3.8
             env:
               IGNORE_DUPLICATE_ERRORS: "false"
               FIREFLY_III_URL: "http://firefly:8080"
@@ -197,62 +197,123 @@ metadata:
   name: fireflydi-script
 data:
   script.sh: |
-    #! /bin/sh
+    #!/bin/sh
+    # Run inside the Firefly III Data Importer container with the export volume mounted.
+    set -u
 
-    # Optional: ensure 'curl' is available (uncomment if needed)
-    # apk add --no-cache curl
-    # The Bash script:
-    BASE_DIR=$IMPORT_DIR_ALLOWLIST
-    # Loop through each subfolder
-    echo "looking in Folder $BASE_DIR"
-    for folder in "$BASE_DIR"/*; do
-      # Check if it's a directory
-      if [ -d "$folder" ]; then
-        echo "Found folder $folder"
-        # Check if there are .csv files
-        if ls "$folder" | grep -iqe "csv$" 2>/dev/null; then
-          echo "Found CSV file(s) in: $folder"
+    base_dir=${IMPORT_DIR_ALLOWLIST:?Set IMPORT_DIR_ALLOWLIST to the mounted export directory}
+    base_dir=${base_dir%/}
+    artisan=${FIREFLY_IMPORTER_ARTISAN:-/var/www/html/artisan}
+    importer_url=${FIREFLY_IMPORTER_URL:-http://fireflydi:8080}
 
-          # Make the curl request
-          response=$(curl --location --request POST \
-            "http://fireflydi:8080/autoimport?directory=$folder&secret=$AUTO_IMPORT_SECRET" \
-            --silent --show-error)
-          status=$?
-          if [ $status -eq 0 ]; then
-            echo "Request succeeded: $response"
-          else
-            echo "Request failed with status: $status and $response"
-            response="Failed: $response"
-          fi
-           echo $response > $folder/$(date +'%b%d_%Y-import-report.txt').report.txt
-           echo "Report Created $folder/$(date +'%b%d_%Y-import-report.txt')"
-          # Rename all .csv files to .csv.completed
-          for csv_file in "$folder"/*.[cC][sS][vV]; do
-            mv "$csv_file" "$csv_file.completed"
-          done
+    case "$base_dir" in
+        /*) ;;
+        *) printf '%s\n' 'IMPORT_DIR_ALLOWLIST must be an absolute directory path.' >&2; exit 1 ;;
+    esac
+    if [ ! -d "$base_dir" ]; then
+        printf 'Export directory does not exist: %s\n' "$base_dir" >&2
+        exit 1
+    fi
+    if [ ! -f "$artisan" ] || ! command -v php >/dev/null 2>&1; then
+        printf 'Run this in the Data Importer container with PHP and Artisan at %s.\n' "$artisan" >&2
+        exit 1
+    fi
+
+    umask 077
+    report_date=$(date -u '+%Y-%m-%d')
+
+    import_csv_pair() {
+        csv=$1
+        paired_config=${csv%.*}.json
+        fallback_config=${csv%/*}/_fallback.json
+        config=$paired_config
+        report=${csv%/*}/"$report_date-import.report.txt"
+
+        if [ ! -f "$config" ]; then
+            if [ -f "$fallback_config" ]; then
+                config=$fallback_config
+            else
+                printf 'Waiting for matching JSON or _fallback.json: %s\n' "$csv"
+                return 0
+            fi
         fi
-        # Check for SimpleFin integration
+        archive_config=1
+        if [ "$config" = "$fallback_config" ]; then
+            archive_config=0
+        fi
+        if [ -e "$csv.completed" ] || [ -L "$csv.completed" ] ||
+          { [ "$archive_config" -eq 1 ] &&
+            { [ -e "$config.completed" ] || [ -L "$config.completed" ]; }; }; then
+            printf 'Completed file already exists for %s. Leaving the current pair in place.\n' "$csv" >&2
+            return 1
+        fi
+        if ! printf '\n[%s] Importing %s with %s\n' "$(date -u '+%FT%TZ')" "$csv" "$config" >> "$report"; then
+            printf 'Could not write import report: %s\n' "$report" >&2
+            return 1
+        fi
+
+        if php "$artisan" importer:import "$config" "$csv" >> "$report" 2>&1; then
+            if mv "$csv" "$csv.completed" &&
+              { [ "$archive_config" -eq 0 ] || mv "$config" "$config.completed"; }; then
+                printf 'Imported and archived %s\n' "$csv"
+            else
+                printf 'Import succeeded but archiving failed for %s. See %s\n' "$csv" "$report" >&2
+                return 1
+            fi
+        else
+            status=$?
+            printf 'Import exited %s for %s. Files kept. See %s\n' "$status" "$csv" "$report" >&2
+            return 1
+        fi
+    }
+
+    import_simplefin() {
+        directory=$1
+        report=$directory/"$report_date-simplefin-import.report.txt"
+        if [ -z "${AUTO_IMPORT_SECRET:-}" ] || [ -z "${FIREFLY_III_ACCESS_TOKEN:-}" ] ||
+          ! command -v curl >/dev/null 2>&1; then
+            printf 'SimpleFin needs curl, AUTO_IMPORT_SECRET and FIREFLY_III_ACCESS_TOKEN: %s\n' "$directory" >&2
+            return 1
+        fi
+        if ! printf '\n[%s] Submitting SimpleFin\n' "$(date -u '+%FT%TZ')" >> "$report"; then
+            printf 'Could not write SimpleFin report: %s\n' "$report" >&2
+            return 1
+        fi
+        if response=$(
+            cd "$directory" &&
+            curl --silent --show-error --output - --write-out '\n%{http_code}' \
+                --header 'Accept: application/json' \
+                --header "Authorization: Bearer $FIREFLY_III_ACCESS_TOKEN" \
+                --form-string "secret=$AUTO_IMPORT_SECRET" \
+                --form 'json=@simplefin.json' \
+                "${importer_url%/}/autoupload"
+        ); then
+            newline='
+    '
+            http_status=${response##*"$newline"}
+            printf 'HTTP %s\n%s\n' "$http_status" "${response%"$newline"*}" >> "$report" || return 1
+            case "$http_status" in
+                2[0-9][0-9]) printf 'SimpleFin request accepted for %s. See %s\n' "$directory" "$report"; return 0 ;;
+            esac
+        fi
+        printf 'SimpleFin request failed for %s. See %s\n' "$directory" "$report" >&2
+        return 1
+    }
+
+    failed=0
+    printf 'Scanning %s for Firefly imports\n' "$base_dir"
+    for folder in "$base_dir"/* "$base_dir"/*/account_*; do
+        [ -d "$folder" ] && [ ! -L "$folder" ] || continue
+        [ ! -L "${folder%/*}" ] || continue
+        for csv_file in "$folder"/*.[cC][sS][vV]; do
+            [ -f "$csv_file" ] && [ ! -L "$csv_file" ] || continue
+            import_csv_pair "$csv_file" || failed=1
+        done
         if [ -f "$folder/simplefin.json" ]; then
-          echo "Found simplefin.json in: $folder"
-          # Make the curl request for SimpleFin
-          response=$(curl --location --request POST \
-            "http://fireflydi:8080/autoupload?secret=$AUTO_IMPORT_SECRET" \
-            --header 'Accept: application/json' \
-            --header "Authorization: Bearer $FIREFLY_III_ACCESS_TOKEN" \
-            --form 'json=@"$folder/simplefin.json"' \
-            --silent --show-error)
-          status=$?
-          if [ $status -eq 0 ]; then
-            echo "SimpleFin import succeeded: $response"
-          else
-            echo "SimpleFin import failed with status: $status and $response"
-            response="Failed: $response"
-          fi
-          echo $response > $folder/$(date +'%b%d_%Y-simplefin-import-report.txt').report.txt
-          echo "SimpleFin report created $folder/$(date +'%b%d_%Y-simplefin-import-report.txt')"
-          # Rename the file to mark as processed
-          #mv "$folder/simplefin.json" "$folder/simplefin.json.completed"
+            import_simplefin "$folder" || failed=1
         fi
-      fi
     done
+    exit "$failed"
+
+
 
