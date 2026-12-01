@@ -41,7 +41,7 @@ spec:
           app:
             image:
               repository: ghcr.io/knightdoom/firefly-iii-ai-categorize
-              tag: latest@sha256:b4cdce53989ac460c24379f48802cd3a0b048475936581cdf1779f4e1041403d
+              tag: latest@sha256:1e191df274e7371f9cfb028881848b8e27c0da517223e37f330c69fd628665b8
             env:
               portNum: &port 3000
               TRUSTED_PROXIES: "**"
