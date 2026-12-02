@@ -109,12 +109,16 @@ spec:
         containers:
           fireflydi-cron:
             image:
-              repository: yauritux/busybox-curl
-              tag: latest
+              repository: fireflyiii/data-importer
+              tag: version-2.3.8
             command:
               - "sh"
               - "-c"
               - "/import-script/script.sh"
+            env:
+              FIREFLY_III_URL: "http://firefly:8080"
+              IMPORT_DIR_ALLOWLIST: "/fireflyrepo"
+              FIREFLY_IMPORTER_URL: "http://fireflydi:8080"
             envFrom:
               - secretRef:
                    name: firefly-app-token
@@ -126,6 +130,8 @@ spec:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: false
               capabilities: { drop: ["ALL"] }
+              runAsUser: 33
+              runAsNonRoot: true
             resources:
               requests:
                 cpu: 100m
