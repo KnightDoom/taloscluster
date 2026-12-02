@@ -55,6 +55,8 @@ spec:
   dependsOn:
     - name: firefly
     - name: external-secrets
+    - name: external-secrets-bitwarden
+    - name: longhorn
   prune: false
   sourceRef:
     kind: GitRepository

@@ -7,6 +7,8 @@ resources:
   # Include secret.sops.yaml only if required
   - ./external-secret.yaml
   - ./helmrelease.yaml
+  - ./pv.yaml
+  - ./pvc.yaml
 #configMapGenerator:
 #  - name: firefly-helm-values
 #    files:
