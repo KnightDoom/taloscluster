@@ -34,7 +34,7 @@ spec:
           check-secrets:
             image: &image
               repository: ghcr.io/knightdoom/plaid-fireflydataimporter-connector
-              tag: sha-0523e1f@sha256:672f0a101ba68662408f321af5c9acf4f8fc2b7e434b83641a2db3ea9e8d37d1
+              tag: sha-953c67b@sha256:449fb40716a4fa8a4a9ac1ef415320626b9ff9a28885366f88c66287aedaad34
             envFrom: &config
               - configMapRef:
                   name: *app
