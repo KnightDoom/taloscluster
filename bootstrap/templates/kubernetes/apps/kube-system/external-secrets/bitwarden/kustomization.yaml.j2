@@ -4,6 +4,7 @@ kind: Kustomization
 namespace: kube-system
 resources:
   - ./secret.sops.yaml
+  - ./lazywarden-secret.sops.yaml
   - ./clustersecretstore.yaml
   - ./helmrelease.yaml
   - ./networkpolicy.yaml

@@ -5,21 +5,123 @@ metadata:
   namespace: kube-system
 spec:
   schedule: "0 0 * * *"
+  concurrencyPolicy: Forbid
   jobTemplate:
     spec:
       template:
         spec:
-          restartPolicy: OnFailure
+          restartPolicy: Never
+          nodeSelector:
+            kubernetes.io/arch: amd64
           volumes:
             - name: bitwarden-backup
               persistentVolumeClaim:
                 claimName: bitwarden-backup
+            - name: workspace
+              emptyDir:
+                medium: Memory
           containers:
-          - name: bitwarden-backup
-            image: ghcr.io/aumer-amr/bitwarden-backup:1.0.13
-            volumeMounts:
-              - name: bitwarden-backup
-                mountPath: /backup
-            envFrom:
-            - secretRef:
-                name: bitwarden-cli
+            - name: bitwarden-backup
+              image: docker.io/querylab/lazywarden@sha256:ed1829a473cd7ce0e164bdef3f2fffebbd66da3389e467875855bb5313e4002f
+              workingDir: /app/app
+              command: ["/app/venv/bin/python", "-c"]
+              args:
+                - |
+                  import json
+                  import logging
+                  import os
+                  import shutil
+                  import subprocess
+                  from pathlib import Path
+                  from tempfile import TemporaryDirectory
+
+                  import backup
+                  from pyzipper import AESZipFile
+
+                  logging.basicConfig(level=logging.INFO)
+                  backup_failed = False
+                  session = ""
+
+                  def filter_backup_log(record):
+                      global backup_failed
+                      backup_failed |= record.levelno >= logging.ERROR
+                      if session and session in record.getMessage():
+                          record.msg = record.getMessage().replace(session, "[redacted]")
+                          record.args = ()
+                      return True
+
+                  def login_with_api_key(*_):
+                      global session
+                      cli = "/usr/local/bin/bw"
+                      subprocess.run(
+                          [cli, "login", "--apikey", "--nointeraction"],
+                          check=True, capture_output=True,
+                      )
+                      session = subprocess.run(
+                          [cli, "unlock", "--passwordenv", "BW_PASSWORD", "--raw", "--nointeraction"],
+                          check=True, capture_output=True, text=True,
+                      ).stdout.strip()
+                      return session
+
+                  # Lazywarden configures the server before calling this login function.
+                  backup.login_bitwarden = login_with_api_key
+                  for handler in logging.getLogger().handlers:
+                      handler.addFilter(filter_backup_log)
+
+                  secrets = {
+                      "BW_URL": os.environ["BW_HOST"],
+                      "BW_USERNAME": "",  # API-key login uses BW_CLIENTID and BW_CLIENTSECRET.
+                      **{key: os.environ[key] for key in (
+                          "BW_PASSWORD", "ENCRYPTION_PASSWORD", "ZIP_PASSWORD",
+                          "ZIP_ATTACHMENT_PASSWORD",
+                      )},
+                  }
+                  with TemporaryDirectory(dir="/work") as work:
+                      env = dict.fromkeys((
+                          "TELEGRAM_TOKEN", "TELEGRAM_CHAT_ID", "DISCORD_WEBHOOK_URL",
+                          "SLACK_WEBHOOK_URL",
+                      ))
+                      env["BACKUP_DIR"] = work
+                      backup.backup_bitwarden(env, secrets, drive_service=None)
+                      archives = list(Path(work).glob("bw-backup_*.zip"))
+                      if backup_failed or len(archives) != 1:
+                          raise SystemExit("Lazywarden did not produce a complete backup")
+
+                      archive, = archives
+                      checksum = archive.with_suffix(".zip.hash")
+                      if checksum.read_text().strip() != backup.calculate_hash(str(archive)):
+                          raise SystemExit("Lazywarden backup checksum mismatch")
+
+                      # Upstream can write a ZIP even when the CLI export returns no JSON.
+                      with AESZipFile(archive) as zipped:
+                          zipped.setpassword(secrets["ZIP_PASSWORD"].encode())
+                          payload = zipped.read(archive.with_suffix(".json").name)
+                      try:
+                          export = json.loads(backup.decrypt(payload, secrets["ENCRYPTION_PASSWORD"]))
+                      except (ValueError, UnicodeError):
+                          raise SystemExit("Lazywarden vault export is invalid") from None
+                      if not isinstance(export, dict) or not isinstance(export.get("items"), list):
+                          raise SystemExit("Lazywarden vault export has no item list")
+
+                      destination = Path("/backup")
+                      with TemporaryDirectory(dir=destination, prefix=".lazywarden-") as stage:
+                          for source in (archive, checksum):
+                              shutil.copyfile(source, Path(stage) / source.name)
+                          for source in (archive, checksum):
+                              (Path(stage) / source.name).replace(destination / source.name)
+                      logging.info("Published %s and its checksum", archive.name)
+              env:
+                - name: BITWARDENCLI_APPDATA_DIR
+                  value: /work/bitwarden-cli
+                - name: TIMEZONE
+                  value: UTC
+              envFrom:
+                - secretRef:
+                    name: bitwarden-cli
+                - secretRef:
+                    name: lazywarden-backup
+              volumeMounts:
+                - name: bitwarden-backup
+                  mountPath: /backup
+                - name: workspace
+                  mountPath: /work
