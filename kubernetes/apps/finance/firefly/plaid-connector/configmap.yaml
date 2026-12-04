@@ -6,7 +6,7 @@ metadata:
 data:
   ADMIN_AUTH_MODE: local
   ADMIN_ORIGIN: https://firefly-plaid.${SECRET_DOMAIN}
-  PLAID_ENV: production
+  PLAID_ENV: sandbox
   PLAID_WEBHOOK_URL: https://firefly-plaid-hooks.${SECRET_DOMAIN}/webhooks/plaid
   STATE_DB: /config/state.sqlite
   EXPORT_ROOT: /exports
