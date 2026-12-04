@@ -20,9 +20,27 @@ spec:
             - name: workspace
               emptyDir:
                 medium: Memory
+          initContainers:
+            - name: install-bitwarden-cli
+              image: &lazywarden docker.io/querylab/lazywarden@sha256:ed1829a473cd7ce0e164bdef3f2fffebbd66da3389e467875855bb5313e4002f
+              command: ["/bin/sh", "-ec"]
+              args:
+                - |
+                  # The CLI bundled with this Lazywarden release is too old for Bitwarden Cloud.
+                  archive=/work/bw.zip
+                  curl -fsSL --retry 3 --max-time 60 --proto '=https' --proto-redir '=https' \
+                    https://github.com/bitwarden/clients/releases/download/cli-v2026.11.0/bw-bit-linux-2026.11.0.zip \
+                    -o "$archive"
+                  printf '%s  %s\n' 'bfc7643cbc20f970bf04b994f96489703fcf77217a2384f1743e43848363b0ba' "$archive" | sha256sum -c
+                  unzip -p "$archive" bw > /work/bw
+                  chmod 0755 /work/bw
+                  rm "$archive"
+              volumeMounts:
+                - name: workspace
+                  mountPath: /work
           containers:
             - name: bitwarden-backup
-              image: docker.io/querylab/lazywarden@sha256:ed1829a473cd7ce0e164bdef3f2fffebbd66da3389e467875855bb5313e4002f
+              image: *lazywarden
               workingDir: /app/app
               command: ["/app/venv/bin/python", "-c"]
               args:
@@ -53,10 +71,13 @@ spec:
                   def login_with_api_key(*_):
                       global session
                       cli = "/usr/local/bin/bw"
-                      subprocess.run(
+                      login = subprocess.run(
                           [cli, "login", "--apikey", "--nointeraction"],
-                          check=True, capture_output=True,
+                          capture_output=True, text=True,
                       )
+                      if "Please update your app to continue using Bitwarden" in login.stderr:
+                          raise RuntimeError("Bitwarden rejected the CLI version during login")
+                      login.check_returncode()
                       session = subprocess.run(
                           [cli, "unlock", "--passwordenv", "BW_PASSWORD", "--raw", "--nointeraction"],
                           check=True, capture_output=True, text=True,
@@ -68,8 +89,12 @@ spec:
                   for handler in logging.getLogger().handlers:
                       handler.addFilter(filter_backup_log)
 
+                  server = os.environ["BW_HOST"]
+                  if server.rstrip("/").lower() in ("bitwarden.com", "https://bitwarden.com", "http://bitwarden.com"):
+                      server = "https://vault.bitwarden.com"
+
                   secrets = {
-                      "BW_URL": os.environ["BW_HOST"],
+                      "BW_URL": server,
                       "BW_USERNAME": "",  # API-key login uses BW_CLIENTID and BW_CLIENTSECRET.
                       **{key: os.environ[key] for key in (
                           "BW_PASSWORD", "ENCRYPTION_PASSWORD", "ZIP_PASSWORD",
@@ -125,3 +150,7 @@ spec:
                   mountPath: /backup
                 - name: workspace
                   mountPath: /work
+                - name: workspace
+                  mountPath: /usr/local/bin/bw
+                  subPath: bw
+                  readOnly: true
