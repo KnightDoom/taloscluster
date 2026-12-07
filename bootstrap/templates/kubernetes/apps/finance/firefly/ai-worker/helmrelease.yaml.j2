@@ -43,7 +43,7 @@ spec:
           app:
             image:
               repository: ghcr.io/knightdoom/firefly-iii-ai-categorize
-              tag: sha-11db9415d203198b10a36451d7dc99e2b596f316@sha256:36cb3da75f60dde95e1b082475afc1cc873f11ffa4c7a3bd4bc0a9d1ea58b0be
+              digest: sha256:11ef10436095c1e37ba818ed07a795da9c9e90d5f4b72e67f9e87b7c3d03dbe2
             env:
               PORT: "3000"
               CONFIG_FILE: /data/config.json
@@ -76,6 +76,8 @@ spec:
               limits:
                 memory: 4Gi
     defaultPodOptions:
+      nodeSelector:
+        kubernetes.io/arch: amd64
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
