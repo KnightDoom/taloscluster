@@ -43,7 +43,8 @@ spec:
           app:
             image:
               repository: ghcr.io/knightdoom/firefly-iii-ai-categorize
-              digest: sha256:11ef10436095c1e37ba818ed07a795da9c9e90d5f4b72e67f9e87b7c3d03dbe2
+              tag: sha-0b8acb2400ab9cab80f35d426e03a4a2e48dfc43
+              digest: sha256:f50d6ca5f90c91f92c2ff5890df9e2b754325394be763842bee7e2b9261e9ee7
             env:
               PORT: "3000"
               CONFIG_FILE: /data/config.json
