@@ -16,6 +16,18 @@ metadata:
 apiVersion: longhorn.io/v1beta2
 kind: RecurringJob
 metadata:
+  name: crunchy-backup-nightly
+  namespace: longhorn-system
+spec:
+  name: crunchy-backup-nightly
+  task: backup
+  cron: "0 0 * * *"
+  retain: 7
+  concurrency: 1
+---
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
   name: trim-weekly
   namespace: longhorn-system
 spec:
