@@ -1,0 +1,98 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kube-prometheus-stack
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: kube-prometheus-stack
+      version: 94.5.0
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus-community
+        namespace: flux-system
+  timeout: 5m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  values:
+    # The existing Flux release owns the Prometheus Operator CRDs.
+    crds:
+      enabled: false
+    defaultRules:
+      create: false
+    grafana:
+      enabled: false
+    nodeExporter:
+      enabled: false
+    kubeApiServer:
+      enabled: false
+    kubeControllerManager:
+      enabled: false
+    kubeEtcd:
+      enabled: false
+    kubeProxy:
+      enabled: false
+    kubeScheduler:
+      enabled: false
+    kubelet:
+      enabled: false
+    coreDns:
+      enabled: false
+    prometheus:
+      prometheusSpec:
+        scrapeInterval: 30s
+        evaluationInterval: 30s
+        ruleSelector:
+          matchLabels:
+            prometheus: kube-prometheus-stack
+        retention: 2d
+        retentionSize: 1GB
+        storageSpec:
+          emptyDir:
+            sizeLimit: 2Gi
+        resources:
+          requests:
+            cpu: 200m
+            memory: 512Mi
+          limits:
+            memory: 2Gi
+    alertmanager:
+      config:
+        route:
+          receiver: apprise
+          group_by: [namespace, workload_kind, workload, severity]
+          group_wait: 30s
+          group_interval: 2m
+          repeat_interval: 12h
+          routes:
+            - receiver: apprise
+              matchers: ['severity="critical"']
+              repeat_interval: 4h
+        inhibit_rules:
+          - source_matchers: ['alertname="KubeWorkloadUnavailable"']
+            target_matchers: ['severity="warning"']
+            equal: [namespace, workload_kind, workload]
+          - source_matchers: ['alertname="KubeContainerCrashLooping"']
+            target_matchers: ['alertname="KubeContainerRepeatedRestarts"']
+            equal: [namespace, pod, uid, container]
+        receivers:
+          - name: apprise
+            webhook_configs:
+              # Create this saved configuration in Apprise with an untagged destination.
+              - url: http://apprise.observability.svc.cluster.local:8000/notify/kubernetes-alerts
+                send_resolved: true
+                timeout: 15s
+                payload:
+                  title: '{{ .Status | toUpper }} · {{ with .GroupLabels.namespace }}{{ . }}/{{ end }}{{ .GroupLabels.workload_kind }}/{{ .GroupLabels.workload }}'
+                  type: '{{ if eq .Status "resolved" }}success{{ else if eq .GroupLabels.severity "critical" }}failure{{ else }}warning{{ end }}'
+                  body: |-
+                    {{ range .Alerts -}}
+                    {{ .Status | toUpper }} · {{ .Annotations.summary }}
+                    {{ end -}}
