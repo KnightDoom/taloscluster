@@ -50,18 +50,25 @@ spec:
               or label_replace(label_replace(kube_statefulset_status_replicas_ready, "workload", "$1", "statefulset", "(.+)"), "workload_kind", "StatefulSet", "statefulset", ".+")
               or label_replace(label_replace(kube_daemonset_status_number_ready, "workload", "$1", "daemonset", "(.+)"), "workload_kind", "DaemonSet", "daemonset", ".+")
             )
+        # Use observed counter growth to avoid false positives from sparse scrapes and resets.
         - alert: KubeContainerRepeatedRestarts
           expr: |
             (
               max by (namespace, pod, uid, container) (
-                increase(kube_pod_container_status_restarts_total[15m] anchored)
-                or increase(kube_pod_init_container_status_restarts_total[15m] anchored)
+                (
+                  last_over_time(kube_pod_container_status_restarts_total[15m])
+                  - min_over_time(kube_pod_container_status_restarts_total[15m])
+                )
+                or (
+                  last_over_time(kube_pod_init_container_status_restarts_total[15m])
+                  - min_over_time(kube_pod_init_container_status_restarts_total[15m])
+                )
               ) >= 3
             ) * on (namespace, pod, uid) group_left (workload_kind, workload) namespace_pod:active_workload_info
           labels:
             severity: warning
           annotations:
-            summary: '{{ $labels.pod }}/{{ $labels.container }} restarted {{ $value | printf "%.0f" }} times in 15 minutes.'
+            summary: '{{ $labels.pod }}/{{ $labels.container }} restarted at least {{ $value | printf "%.0f" }} times in 15 minutes.'
         - alert: KubeContainerCrashLooping
           expr: |
             (
