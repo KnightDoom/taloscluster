@@ -75,4 +75,23 @@ spec:
   # volumeName: crunchy-backup
   # storageClassName: longhorn-static
   # volumeMode: Filesystem
-
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: crunchy-backup-monthly
+spec:
+  capacity:
+    storage: 20Gi
+  accessModes:
+    - ReadWriteMany
+  claimRef:
+    namespace: database
+    name: postgres-repo2
+  csi:
+    driver: driver.longhorn.io
+    volumeHandle: crunchy-backup-monthly
+    fsType: ext4
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: longhorn
+  volumeMode: Filesystem

@@ -5,4 +5,5 @@ resources:
   - ./configmap.yaml
   - ./externalsecret.yaml
   - ./helmrelease.yaml
-  # - ./pvc.yaml # not used, use existing PVC
+  - ./pv.yaml
+  - ./pvc.yaml

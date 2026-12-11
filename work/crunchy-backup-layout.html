@@ -1,0 +1,142 @@
+<section id="crunchy-backup-layout" aria-labelledby="crunchy-backup-title">
+  <style>
+    #crunchy-backup-layout {
+      display: grid;
+      gap: var(--font-size-base);
+    }
+    #crunchy-backup-layout .backup-flow {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.15fr) auto minmax(0, 1fr);
+      align-items: center;
+      gap: calc(var(--font-size-base) * .75);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    #crunchy-backup-layout .backup-step {
+      display: grid;
+      gap: calc(var(--font-size-base) * .25);
+      justify-items: start;
+    }
+    #crunchy-backup-layout .backup-detail {
+      color: var(--muted-foreground);
+    }
+    #crunchy-backup-layout .backup-arrow {
+      color: var(--muted-foreground);
+    }
+    #crunchy-backup-layout .backup-destination {
+      display: inline-flex;
+      align-items: baseline;
+      gap: calc(var(--font-size-base) * .4);
+    }
+    #crunchy-backup-layout .backup-destination::before {
+      content: "";
+      flex: 0 0 auto;
+      width: calc(var(--font-size-base) * .45);
+      height: calc(var(--font-size-base) * .45);
+      border-radius: 50%;
+      background: var(--backup-color);
+    }
+    #crunchy-backup-layout .backup-local { --backup-color: var(--viz-series-1); }
+    #crunchy-backup-layout .backup-nas { --backup-color: var(--viz-series-2); }
+    #crunchy-backup-layout .backup-offsite { --backup-color: var(--viz-series-3); }
+    #crunchy-backup-layout .backup-panel-content {
+      display: grid;
+      gap: calc(var(--font-size-base) * .5);
+    }
+    #crunchy-backup-layout .backup-line {
+      display: block;
+    }
+    @media (max-width: 480px) {
+      #crunchy-backup-layout .backup-flow {
+        grid-template-columns: minmax(0, 1fr);
+        gap: calc(var(--font-size-base) * .35);
+      }
+      #crunchy-backup-layout .backup-arrow {
+        justify-self: start;
+        transform: rotate(90deg);
+      }
+    }
+  </style>
+
+  <h2 id="crunchy-backup-title">PostgreSQL recovery points</h2>
+  <div class="nav nav-pills" role="tablist" aria-label="Backup layout views">
+    <button type="button" class="nav-link active" id="crunchy-live-tab" role="tab"
+      aria-controls="crunchy-live-panel" aria-selected="true">Live setup</button>
+    <button type="button" class="nav-link" id="crunchy-plan-tab" role="tab"
+      aria-controls="crunchy-plan-panel" aria-selected="false">Example retention plan</button>
+  </div>
+
+  <div role="tabpanel" id="crunchy-live-panel" aria-labelledby="crunchy-live-tab">
+    <div class="backup-panel-content">
+      <ol class="backup-flow" aria-label="Backup path from PostgreSQL to pgBackRest to the NAS">
+        <li class="backup-step">
+          <h3>PostgreSQL</h3>
+          <span class="backup-detail">2.15 GiB of live databases</span>
+        </li>
+        <li class="backup-arrow" aria-hidden="true">→</li>
+        <li class="backup-step">
+          <h3 class="backup-destination backup-local">pgBackRest <code>repo1</code></h3>
+          <span class="backup-detail">57.6 GiB used on <code>crunchy-backup</code></span>
+        </li>
+        <li class="backup-arrow" aria-hidden="true">→</li>
+        <li class="backup-step">
+          <h3 class="backup-destination backup-nas">Longhorn on NAS</h3>
+          <span class="backup-detail">NFS copy of the whole repository volume</span>
+        </li>
+      </ol>
+      <table class="table table-sm" aria-label="Current backup schedules and retention">
+        <thead>
+          <tr><th scope="col">Cadence</th><th scope="col">Recovery point</th><th scope="col">Retention</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Hourly</th>
+            <td><span class="backup-destination backup-local">pgBackRest incremental</span><span class="backup-line text-small text-muted">21 runs per day</span></td>
+            <td>Kept with the full backup chain</td>
+          </tr>
+          <tr>
+            <th scope="row">Daily</th>
+            <td>
+              <span class="backup-destination backup-local">pgBackRest differential</span>
+              <span class="backup-line text-small text-muted">Sun–Fri, 8:15 p.m.</span>
+              <span class="backup-line"><span class="backup-destination backup-nas">Longhorn volume backup</span></span>
+              <span class="backup-line text-small text-muted">Nightly, 7 p.m.</span>
+            </td>
+            <td>pgBackRest chain<br>2 scheduled Longhorn backups</td>
+          </tr>
+          <tr>
+            <th scope="row">Weekly</th>
+            <td><span class="backup-destination backup-local">pgBackRest full</span><span class="backup-line text-small text-muted">Saturday, 8:15 p.m.</span></td>
+            <td>14-day full backup policy</td>
+          </tr>
+          <tr>
+            <th scope="row">Long-term</th>
+            <td>Biweekly, monthly, semiannual, yearly</td>
+            <td>Unscheduled</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="text-small text-muted">Times shown in EST. Clock times shift by one hour during daylight saving time.</p>
+    </div>
+  </div>
+
+  <div role="tabpanel" id="crunchy-plan-panel" aria-labelledby="crunchy-plan-tab" hidden>
+    <div class="backup-panel-content">
+      <table class="table table-sm" aria-label="Example backup and retention plan by cadence">
+        <thead>
+          <tr><th scope="col">Cadence</th><th scope="col">Recovery point</th><th scope="col">Keep for</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Hourly</th><td><span class="backup-destination backup-local">Point-in-time recovery using archived WAL</span></td><td>14-day target</td></tr>
+          <tr><th scope="row">Daily</th><td><span class="backup-destination backup-local">pgBackRest differential</span><br><span class="backup-destination backup-nas">Longhorn volume backup</span></td><td>14-day policy<br>7 nightly copies</td></tr>
+          <tr><th scope="row">Weekly</th><td><span class="backup-destination backup-local">pgBackRest full</span></td><td>14-day full backup policy</td></tr>
+          <tr><th scope="row">Biweekly</th><td><span class="backup-destination backup-offsite">Offsite PostgreSQL full every two weeks</span></td><td>3 months</td></tr>
+          <tr><th scope="row">Monthly</th><td><span class="backup-destination backup-offsite">Offsite PostgreSQL full each month</span></td><td>12 months</td></tr>
+          <tr><th scope="row">Semiannual</th><td><span class="backup-destination backup-offsite">Offsite PostgreSQL full in January and July</span></td><td>2 years</td></tr>
+          <tr><th scope="row">Yearly</th><td><span class="backup-destination backup-offsite">Offsite PostgreSQL full each January</span></td><td>3 years</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

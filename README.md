@@ -247,6 +247,9 @@ task talos:reset # --force
 
 ## 🛠️ Talos and Kubernetes Maintenance
 
+Use the [PostgreSQL recovery runbook](docs/postgres-recovery.md) to choose a
+backup and restore PostgreSQL in place or after rebuilding the cluster.
+
 #### ⚙️ Updating Talos node configuration
 
 📍 _Ensure you have updated `talconfig.yaml` and any patches with your updated configuration._
