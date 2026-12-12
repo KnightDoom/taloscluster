@@ -37,7 +37,7 @@ spec:
             node_disk:longhorn_free_gib * 1024^3
             / max by (node, disk) (longhorn_disk_capacity_bytes > 0)
         - alert: LonghornPVCAlmostFull
-          expr: namespace_persistentvolumeclaim:longhorn_free_ratio <= 0.20
+          expr: namespace_persistentvolumeclaim:longhorn_free_ratio <= (100 - PVC_WARNING_USED_PERCENT ) / 100
           for: 15m
           labels:
             severity: warning
@@ -47,8 +47,8 @@ spec:
             summary: &pvc_full >-
               PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} has {{ $value | humanizePercentage }} free
               {{- with query (printf "namespace_persistentvolumeclaim:longhorn_free_gib{namespace=%q,persistentvolumeclaim=%q}" $labels.namespace $labels.persistentvolumeclaim) }} ({{ . | first | value | printf "%.1f" }} GiB){{ end }}.
-        - alert: LonghornPVCAlmostFull
-          expr: namespace_persistentvolumeclaim:longhorn_free_ratio <= 0.10
+        - alert: LonghornPVCAlmostFullCritical
+          expr: namespace_persistentvolumeclaim:longhorn_free_ratio <= (100 - PVC_CRITICAL_USED_PERCENT ) / 100
           for: 5m
           labels:
             severity: critical
@@ -57,7 +57,7 @@ spec:
           annotations:
             summary: *pvc_full
         - alert: LonghornDiskAlmostFull
-          expr: node_disk:longhorn_free_ratio < 0.30
+          expr: node_disk:longhorn_free_ratio < DISK_WARNING_FREE_PERCENT / 100
           for: 15m
           labels:
             severity: warning
@@ -68,8 +68,8 @@ spec:
             summary: &disk_full >-
               Longhorn disk {{ $labels.node }}/{{ $labels.disk }} has {{ $value | humanizePercentage }} free
               {{- with query (printf "node_disk:longhorn_free_gib{node=%q,disk=%q}" $labels.node $labels.disk) }} ({{ . | first | value | printf "%.1f" }} GiB){{ end }}.
-        - alert: LonghornDiskAlmostFull
-          expr: node_disk:longhorn_free_ratio <= 0.15
+        - alert: LonghornDiskAlmostFullCritical
+          expr: node_disk:longhorn_free_ratio <= DISK_CRITICAL_FREE_PERCENT / 100
           for: 5m
           labels:
             severity: critical

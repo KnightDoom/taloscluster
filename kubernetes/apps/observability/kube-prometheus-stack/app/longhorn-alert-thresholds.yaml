@@ -1,0 +1,18 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: longhorn-alert-thresholds
+data:
+  # PVC thresholds are percent used. Disk thresholds are percent free.
+  PVC_WARNING_USED_PERCENT: "80"
+  PVC_WARNING_FOR: "15m"
+  PVC_CRITICAL_USED_PERCENT: "90"
+  PVC_CRITICAL_FOR: "5m"
+  DISK_WARNING_FREE_PERCENT: "30"
+  DISK_WARNING_FOR: "15m"
+  DISK_CRITICAL_FREE_PERCENT: "15"
+  DISK_CRITICAL_FOR: "5m"
+  DISK_SCHEDULING_BLOCKED_FOR: "10m"
+  PVC_METRICS_MISSING_FOR: "20m"
+  DISK_METRICS_MISSING_FOR: "10m"

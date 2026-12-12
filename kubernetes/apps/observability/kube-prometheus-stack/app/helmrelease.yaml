@@ -89,9 +89,9 @@ spec:
               repeat_interval: 4h
             - receiver: apprise
         inhibit_rules:
-          - source_matchers: ['alertname=~"LonghornPVCAlmostFull|LonghornDiskAlmostFull"', 'severity="critical"']
+          - source_matchers: ['alertname=~"LonghornPVCAlmostFullCritical|LonghornDiskAlmostFullCritical"', 'severity="critical"']
             target_matchers: ['alertname=~"LonghornPVCAlmostFull|LonghornDiskAlmostFull"', 'severity="warning"']
-            equal: [alertname, namespace, workload_kind, workload]
+            equal: [namespace, workload_kind, workload]
           - source_matchers: ['alertname="KubeWorkloadUnavailable"']
             target_matchers: ['severity="warning"']
             equal: [namespace, workload_kind, workload]

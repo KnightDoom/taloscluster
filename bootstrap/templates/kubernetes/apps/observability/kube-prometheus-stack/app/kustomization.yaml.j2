@@ -5,3 +5,107 @@ resources:
   - ./helmrelease.yaml
   - ./prometheusrule.yaml
   - ./longhorn-prometheusrule.yaml
+  - ./longhorn-alert-thresholds.yaml
+replacements:
+  - source:
+      kind: ConfigMap
+      name: longhorn-alert-thresholds
+      fieldPath: data.PVC_WARNING_USED_PERCENT
+    targets:
+      - select: &longhorn_rules
+          kind: PrometheusRule
+          name: longhorn-capacity
+        fieldPaths:
+          - spec.groups.[name=longhorn-capacity].rules.[alert=LonghornPVCAlmostFull].expr
+        options:
+          delimiter: " "
+          index: 4
+  - source:
+      kind: ConfigMap
+      name: longhorn-alert-thresholds
+      fieldPath: data.PVC_WARNING_FOR
+    targets:
+      - select: *longhorn_rules
+        fieldPaths:
+          - spec.groups.[name=longhorn-capacity].rules.[alert=LonghornPVCAlmostFull].for
+  - source:
+      kind: ConfigMap
+      name: longhorn-alert-thresholds
+      fieldPath: data.PVC_CRITICAL_USED_PERCENT
+    targets:
+      - select: *longhorn_rules
+        fieldPaths:
+          - spec.groups.[name=longhorn-capacity].rules.[alert=LonghornPVCAlmostFullCritical].expr
+        options:
+          delimiter: " "
+          index: 4
+  - source:
+      kind: ConfigMap
+      name: longhorn-alert-thresholds
+      fieldPath: data.PVC_CRITICAL_FOR
+    targets:
+      - select: *longhorn_rules
+        fieldPaths:
+          - spec.groups.[name=longhorn-capacity].rules.[alert=LonghornPVCAlmostFullCritical].for
+  - source:
+      kind: ConfigMap
+      name: longhorn-alert-thresholds
+      fieldPath: data.DISK_WARNING_FREE_PERCENT
+    targets:
+      - select: *longhorn_rules
+        fieldPaths:
+          - spec.groups.[name=longhorn-capacity].rules.[alert=LonghornDiskAlmostFull].expr
+        options:
+          delimiter: " "
+          index: 2
+  - source:
+      kind: ConfigMap
+      name: longhorn-alert-thresholds
+      fieldPath: data.DISK_WARNING_FOR
+    targets:
+      - select: *longhorn_rules
+        fieldPaths:
+          - spec.groups.[name=longhorn-capacity].rules.[alert=LonghornDiskAlmostFull].for
+  - source:
+      kind: ConfigMap
+      name: longhorn-alert-thresholds
+      fieldPath: data.DISK_CRITICAL_FREE_PERCENT
+    targets:
+      - select: *longhorn_rules
+        fieldPaths:
+          - spec.groups.[name=longhorn-capacity].rules.[alert=LonghornDiskAlmostFullCritical].expr
+        options:
+          delimiter: " "
+          index: 2
+  - source:
+      kind: ConfigMap
+      name: longhorn-alert-thresholds
+      fieldPath: data.DISK_CRITICAL_FOR
+    targets:
+      - select: *longhorn_rules
+        fieldPaths:
+          - spec.groups.[name=longhorn-capacity].rules.[alert=LonghornDiskAlmostFullCritical].for
+  - source:
+      kind: ConfigMap
+      name: longhorn-alert-thresholds
+      fieldPath: data.DISK_SCHEDULING_BLOCKED_FOR
+    targets:
+      - select: *longhorn_rules
+        fieldPaths:
+          - spec.groups.[name=longhorn-capacity].rules.[alert=LonghornDiskSchedulingBlocked].for
+  - source:
+      kind: ConfigMap
+      name: longhorn-alert-thresholds
+      fieldPath: data.PVC_METRICS_MISSING_FOR
+    targets:
+      - select: *longhorn_rules
+        fieldPaths:
+          - spec.groups.[name=longhorn-capacity].rules.[alert=LonghornPVCMetricsMissing].for
+  - source:
+      kind: ConfigMap
+      name: longhorn-alert-thresholds
+      fieldPath: data.DISK_METRICS_MISSING_FOR
+    targets:
+      - select: *longhorn_rules
+        fieldPaths:
+          - spec.groups.[name=longhorn-capacity].rules.[alert=LonghornDiskMetricsMissing].for
