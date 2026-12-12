@@ -26,7 +26,7 @@ spec:
             image:
            #   repository: ghcr.io/larivierec/bitwarden-cli
               repository: ghcr.io/knightdoom/bitwarden-cli
-              tag: 2026.49.1@sha256:b186656206c9570471476b7e6f52d62ab74e320016b60b05967303ed3afa5e7c
+              tag: 2026.50.1@sha256:2a25b7c10ccbe3c7b05cf15fb98bdcfe64cfd1928b662533f9a10a6cb66120c2
             envFrom:
                - secretRef:
                    name: bitwarden-cli
