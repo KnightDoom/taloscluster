@@ -16,6 +16,19 @@ metadata:
 apiVersion: longhorn.io/v1beta2
 kind: RecurringJob
 metadata:
+  name: backup-everything
+  namespace: longhorn-system
+spec:
+  name: backup-everything
+  task: backup
+  cron: "0 0 * * *"
+  retain: 2
+  concurrency: 1
+  groups: [default]
+---
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
   name: trim-weekly
   namespace: longhorn-system
 spec:

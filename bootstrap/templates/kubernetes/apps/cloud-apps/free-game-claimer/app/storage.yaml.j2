@@ -32,7 +32,8 @@ metadata:
   name: free-game-claimer
   namespace: cloud-apps
   labels:
-    recurring-job-group.longhorn.io/default: enabled
+    recurring-job.longhorn.io/source: enabled
+    recurring-job.longhorn.io/backup-everything: enabled
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
