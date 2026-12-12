@@ -1,0 +1,19 @@
+services:
+  mailrise:
+    image: docker.io/yoryan/mailrise:1.4.0@sha256:66082168090b9a83f01cc71a9d7b1994840adbbbffbe4d2cf644272fbbc23a1a
+    restart: unless-stopped
+    ports:
+      - "${MAILRISE_LAN_IP:?Set the relay host LAN address}:8025:8025"
+    volumes:
+      - type: bind
+        source: ${MAILRISE_CONFIG:?Set the absolute path to the local mailrise.conf}
+        target: /etc/mailrise.conf
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${MAILRISE_TLS_DIR:?Set the absolute path to the local TLS directory}
+        target: /tls
+        read_only: true
+        bind:
+          create_host_path: false

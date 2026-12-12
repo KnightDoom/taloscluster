@@ -1,0 +1,127 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: robusta
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: robusta
+      version: 0.56.0
+      sourceRef:
+        kind: HelmRepository
+        name: robusta
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: robusta-runner
+            patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: robusta-runner
+                annotations:
+                  configmap.reloader.stakater.com/reload: robusta-apprise-webhook
+              spec:
+                template:
+                  spec:
+                    containers:
+                      - name: apprise-webhook
+                        image: docker.io/library/python:3.13-alpine@sha256:b47659d21a60135f52f162f9a9234784dcef99bdbaf6cd57c8486bfd0eddb29d
+                        command: [python, -B, /app/apprise-webhook.py]
+                        env:
+                          - name: APPRISE_URL
+                            value: http://apprise.observability.svc.cluster.local:8000/notify/kubernetes-alerts
+                        securityContext:
+                          runAsNonRoot: true
+                          runAsUser: 10001
+                          allowPrivilegeEscalation: false
+                          readOnlyRootFilesystem: true
+                          capabilities:
+                            drop: [ALL]
+                        resources:
+                          requests:
+                            cpu: 10m
+                            memory: 24Mi
+                          limits:
+                            memory: 64Mi
+                        volumeMounts:
+                          - name: apprise-webhook
+                            mountPath: /app
+                            readOnly: true
+                    volumes:
+                      - name: apprise-webhook
+                        configMap:
+                          name: robusta-apprise-webhook
+  values:
+    clusterName: taloscluster
+    enablePrometheusStack: false
+    enableHolmesGPT: false
+    enablePlatformPlaybooks: false
+    enableServiceMonitors: false
+    kubewatch:
+      enabled: false
+    globalConfig:
+      prometheus_url: http://kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090
+      alertmanager_url: http://kube-prometheus-stack-alertmanager.observability.svc.cluster.local:9093
+      check_prometheus_flags: false
+    runner:
+      sendAdditionalTelemetry: false
+      rbac:
+        disableCreateFromServiceAccount: true
+      overrideClusterRoles:
+        - apiGroups: [""]
+          resources: [events, namespaces, nodes, pods, services]
+          verbs: [get, list, watch]
+        - apiGroups: [apps]
+          resources: [daemonsets, deployments, replicasets, statefulsets]
+          verbs: [get, list, watch]
+        - apiGroups: [batch]
+          resources: [jobs, cronjobs]
+          verbs: [get, list, watch]
+        - apiGroups: [events.k8s.io]
+          resources: [events]
+          verbs: [get, list, watch]
+    lightActions: []
+    priorityBuiltinPlaybooks: []
+    builtinPlaybooks: []
+    customPlaybooks:
+      - name: PodHealthDiagnostics
+        triggers:
+          - on_prometheus_alert:
+              alert_name: KubeContainerCrashLooping
+              status: firing
+          - on_prometheus_alert:
+              alert_name: KubePodNotReady
+              status: firing
+        actions:
+          - pod_events_enricher:
+              included_types: [Warning]
+        sinks: [apprise]
+      - name: FailedJobDiagnostics
+        triggers:
+          - on_prometheus_alert:
+              alert_name: KubeJobFailed
+              status: firing
+        actions:
+          - job_info_enricher: {}
+          - job_events_enricher:
+              included_types: [Warning]
+        sinks: [apprise]
+    sinksConfig:
+      - webhook_sink:
+          name: apprise
+          url: http://127.0.0.1:8081/notify
+          format: json
+          size_limit: 30000

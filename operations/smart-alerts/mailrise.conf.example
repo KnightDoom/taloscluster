@@ -1,0 +1,18 @@
+configs:
+  omv-smart@mailrise.xyz:
+    urls:
+      - apprises://apprise.knightd.win/disk-alerts
+
+listen:
+  host: 0.0.0.0
+  port: 8025
+
+tls:
+  mode: starttlsrequire
+  certfile: /tls/fullchain.pem
+  keyfile: /tls/privkey.pem
+
+smtp:
+  auth:
+    basic:
+      omv: "REPLACE_WITH_A_GENERATED_SMTP_PASSWORD"

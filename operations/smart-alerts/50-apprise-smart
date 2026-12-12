@@ -1,0 +1,21 @@
+#!/bin/sh
+# Installed on Proxmox as a smartd-runner hook.
+set -eu
+
+subject=${SMARTD_SUBJECT:?smartd did not provide an alert subject}
+message=${SMARTD_FULLMESSAGE:?smartd did not provide an alert body}
+case "${SMARTD_FAILTYPE:-}" in
+  Health|FailedHealthCheck|SelfTest|FailedSelfTest) type=failure ;;
+  *) type=warning ;;
+esac
+
+status=$(curl --config /etc/smartmontools/apprise.curl --proto '=https' \
+  --silent --show-error --fail --connect-timeout 5 --max-time 20 \
+  --output /dev/null --write-out '%{http_code}' \
+  --data-urlencode "title=$subject" --data-urlencode "body=$message" \
+  --data-urlencode "type=$type")
+
+case "$status" in
+  2[0-9][0-9]) ;;
+  *) printf 'Apprise rejected the SMART notification (HTTP %s)\n' "$status" >&2; exit 1 ;;
+esac
