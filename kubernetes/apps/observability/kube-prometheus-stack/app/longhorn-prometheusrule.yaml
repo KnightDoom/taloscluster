@@ -1,0 +1,121 @@
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: longhorn-capacity
+  labels:
+    prometheus: kube-prometheus-stack
+spec:
+  groups:
+    - name: longhorn-capacity
+      rules:
+        - record: namespace_persistentvolumeclaim:longhorn_filesystem
+          expr: |
+            max by (namespace, persistentvolumeclaim) (
+              kube_persistentvolumeclaim_info{volumemode="Filesystem",volumename!=""}
+              and on (volumename) label_replace(
+                kube_persistentvolume_info{csi_driver="driver.longhorn.io"},
+                "volumename", "$1", "persistentvolume", "(.+)"
+              )
+            )
+        - record: namespace_persistentvolumeclaim:longhorn_free_gib
+          expr: |
+            min by (namespace, persistentvolumeclaim) (kubelet_volume_stats_available_bytes) / 1024^3
+            and on (namespace, persistentvolumeclaim) namespace_persistentvolumeclaim:longhorn_filesystem
+        - record: namespace_persistentvolumeclaim:longhorn_free_ratio
+          expr: |
+            min by (namespace, persistentvolumeclaim) (
+              kubelet_volume_stats_available_bytes / (kubelet_volume_stats_capacity_bytes > 0)
+            ) and on (namespace, persistentvolumeclaim) namespace_persistentvolumeclaim:longhorn_filesystem
+        - record: node_disk:longhorn_free_gib
+          expr: |
+            min by (node, disk) (
+              (longhorn_disk_capacity_bytes > 0) - longhorn_disk_usage_bytes
+            ) / 1024^3
+        - record: node_disk:longhorn_free_ratio
+          expr: |
+            node_disk:longhorn_free_gib * 1024^3
+            / max by (node, disk) (longhorn_disk_capacity_bytes > 0)
+        - alert: LonghornPVCAlmostFull
+          expr: namespace_persistentvolumeclaim:longhorn_free_ratio <= (100 - PVC_WARNING_USED_PERCENT ) / 100
+          for: 15m
+          labels:
+            severity: warning
+            workload_kind: PersistentVolumeClaim
+            workload: '{{ $labels.persistentvolumeclaim }}'
+          annotations:
+            summary: &pvc_full >-
+              PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} has {{ $value | humanizePercentage }} free
+              {{- with query (printf "namespace_persistentvolumeclaim:longhorn_free_gib{namespace=%q,persistentvolumeclaim=%q}" $labels.namespace $labels.persistentvolumeclaim) }} ({{ . | first | value | printf "%.1f" }} GiB){{ end }}.
+        - alert: LonghornPVCAlmostFullCritical
+          expr: namespace_persistentvolumeclaim:longhorn_free_ratio <= (100 - PVC_CRITICAL_USED_PERCENT ) / 100
+          for: 5m
+          labels:
+            severity: critical
+            workload_kind: PersistentVolumeClaim
+            workload: '{{ $labels.persistentvolumeclaim }}'
+          annotations:
+            summary: *pvc_full
+        - alert: LonghornDiskAlmostFull
+          expr: node_disk:longhorn_free_ratio < DISK_WARNING_FREE_PERCENT / 100
+          for: 15m
+          labels:
+            severity: warning
+            namespace: longhorn-system
+            workload_kind: LonghornDisk
+            workload: '{{ $labels.node }}/{{ $labels.disk }}'
+          annotations:
+            summary: &disk_full >-
+              Longhorn disk {{ $labels.node }}/{{ $labels.disk }} has {{ $value | humanizePercentage }} free
+              {{- with query (printf "node_disk:longhorn_free_gib{node=%q,disk=%q}" $labels.node $labels.disk) }} ({{ . | first | value | printf "%.1f" }} GiB){{ end }}.
+        - alert: LonghornDiskAlmostFullCritical
+          expr: node_disk:longhorn_free_ratio <= DISK_CRITICAL_FREE_PERCENT / 100
+          for: 5m
+          labels:
+            severity: critical
+            namespace: longhorn-system
+            workload_kind: LonghornDisk
+            workload: '{{ $labels.node }}/{{ $labels.disk }}'
+          annotations:
+            summary: *disk_full
+        - alert: LonghornDiskSchedulingBlocked
+          expr: |
+            min by (node, disk) (longhorn_disk_status{condition="schedulable",condition_reason="DiskPressure"}) == 0
+          for: 10m
+          labels:
+            severity: warning
+            namespace: longhorn-system
+            workload_kind: LonghornDisk
+            workload: '{{ $labels.node }}/{{ $labels.disk }}'
+          annotations:
+            summary: 'Capacity limits prevent Longhorn from scheduling replicas on {{ $labels.node }}/{{ $labels.disk }}.'
+        - alert: LonghornPVCMetricsMissing
+          expr: |
+            count by (namespace) (
+              (
+                max by (namespace, persistentvolumeclaim) (
+                  kube_pod_spec_volumes_persistentvolumeclaims_info
+                  and on (namespace, pod, uid) (kube_pod_status_phase{phase="Running"} == 1)
+                  unless on (namespace, pod, uid) kube_pod_deletion_timestamp
+                )
+                and on (namespace, persistentvolumeclaim) namespace_persistentvolumeclaim:longhorn_filesystem
+              )
+              unless on (namespace, persistentvolumeclaim) namespace_persistentvolumeclaim:longhorn_free_ratio
+            ) > 0
+          for: 20m
+          labels:
+            severity: warning
+            workload_kind: Monitoring
+            workload: longhorn-pvc-metrics
+          annotations:
+            summary: '{{ $value | printf "%.0f" }} Longhorn filesystem claims used by running pods in {{ $labels.namespace }} are missing capacity metrics.'
+        - alert: LonghornDiskMetricsMissing
+          expr: absent(longhorn_disk_capacity_bytes > 0)
+          for: 10m
+          labels:
+            severity: warning
+            namespace: longhorn-system
+            workload_kind: Monitoring
+            workload: longhorn-disk-metrics
+          annotations:
+            summary: 'Prometheus has received no Longhorn disk capacity values for 10 minutes.'

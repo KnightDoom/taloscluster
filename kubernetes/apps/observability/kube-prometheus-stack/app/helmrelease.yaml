@@ -42,7 +42,15 @@ spec:
     kubeScheduler:
       enabled: false
     kubelet:
-      enabled: false
+      enabled: true
+      serviceMonitor:
+        cAdvisor: false
+        probes: false
+        resource: false
+        metricRelabelings:
+          - sourceLabels: [__name__]
+            regex: kubelet_volume_stats_(available|capacity)_bytes
+            action: keep
     coreDns:
       enabled: false
     prometheus:
@@ -72,10 +80,18 @@ spec:
           group_interval: 2m
           repeat_interval: 12h
           routes:
+            - receiver: robusta
+              matchers: ['alertname=~"KubeContainerCrashLooping|KubePodNotReady|KubeJobFailed"']
+              repeat_interval: 24h
+              continue: true
             - receiver: apprise
               matchers: ['severity="critical"']
               repeat_interval: 4h
+            - receiver: apprise
         inhibit_rules:
+          - source_matchers: ['alertname=~"LonghornPVCAlmostFullCritical|LonghornDiskAlmostFullCritical"', 'severity="critical"']
+            target_matchers: ['alertname=~"LonghornPVCAlmostFull|LonghornDiskAlmostFull"', 'severity="warning"']
+            equal: [namespace, workload_kind, workload]
           - source_matchers: ['alertname="KubeWorkloadUnavailable"']
             target_matchers: ['severity="warning"']
             equal: [namespace, workload_kind, workload]
@@ -83,6 +99,11 @@ spec:
             target_matchers: ['alertname="KubeContainerRepeatedRestarts"']
             equal: [namespace, pod, uid, container]
         receivers:
+          - name: robusta
+            webhook_configs:
+              - url: http://robusta-runner.observability.svc.cluster.local/api/alerts
+                send_resolved: false
+                timeout: 10s
           - name: apprise
             webhook_configs:
               # Create this saved configuration in Apprise with an untagged destination.
