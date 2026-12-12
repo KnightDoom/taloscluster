@@ -1,0 +1,42 @@
+#!/bin/sh
+# Installed in OMV's Postfix notification sink directory.
+
+subject=${OMV_NOTIFICATION_SUBJECT:-OMV notification}
+message_file=${OMV_NOTIFICATION_MESSAGE_FILE:-${1:-}}
+primary_config=/etc/openmediavault/apprise.curl
+backup_config=/etc/openmediavault/apprise-backup.curl
+
+if [ ! -r "$message_file" ]; then
+    logger -t omv-apprise -- "OMV notification message file is unavailable"
+    exit 0
+fi
+
+body="body@$message_file"
+if [ ! -s "$message_file" ]; then
+    body="body=$subject"
+fi
+
+send_notification() {
+    response=$(curl -q --config "$1" --proto '=https' --silent \
+        --connect-timeout 3 --max-time 10 --output /dev/null --write-out '%{http_code}' \
+        --data-urlencode "title=$subject" --data-urlencode "$body" \
+        --data-urlencode 'type=warning' 2>/dev/null)
+    curl_status=$?
+    if [ "$curl_status" -ne 0 ]; then
+        logger -t omv-apprise -- "$2 Apprise request failed (curl exit $curl_status)"
+        return 1
+    fi
+
+    case "$response" in
+        2[0-9][0-9]) return 0 ;;
+    esac
+    logger -t omv-apprise -- "$2 Apprise request failed (HTTP $response)"
+    return 1
+}
+
+if ! send_notification "$primary_config" Primary && [ -e "$backup_config" ]; then
+    send_notification "$backup_config" Backup
+fi
+
+# A push delivery error must leave OMV's normal mail delivery independent.
+exit 0
