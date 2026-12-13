@@ -280,6 +280,17 @@ mise exec -- task talos:upgrade-node HOSTNAME=?
 mise exec -- task talos:upgrade-k8s
 ```
 
+## Notifications
+
+Apprise publishes to ntfy. In-cluster senders use the Apprise Kubernetes service. Hosts outside the cluster post to `https://apprise.knightd.win/notify/<key>`. In the ntfy app, set the server to `https://ntfy.knightd.win` and subscribe to the topic with an account that has read access.
+
+| Apprise saved configuration | ntfy topic | Notifications |
+| --- | --- | --- |
+| `kubernetes-alerts` | `kubernetes-alerts` | Kubernetes pod and workload health, failed Jobs, Longhorn capacity alerts, and Robusta diagnostics |
+| `disk-alerts` | `disk-alerts` | Proxmox SMART alerts and OMV notifications, including SMART, after the host hooks are installed |
+
+Each saved configuration has an untagged ntfy destination. Keep the ntfy publishing credentials in Apprise. If you change a topic, update the destination in Apprise and the subscription in ntfy. For host installation and test notifications, see the [SMART alert setup guide](operations/smart-alerts/README.md).
+
 ## 🤖 Renovate
 
 [Renovate](https://www.mend.io/renovate) is a tool that automates dependency management. It is designed to scan your repository around the clock and open PRs for out-of-date dependencies it finds. Common dependencies it can discover are Helm charts, container images, GitHub Actions, Ansible roles... even Flux itself! Merging a PR will cause Flux to apply the update to your cluster.
