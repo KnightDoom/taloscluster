@@ -30,7 +30,28 @@ spec:
     grafana:
       enabled: false
     nodeExporter:
-      enabled: false
+      enabled: true
+    prometheus-node-exporter:
+      hostNetwork: false
+      defaultArgs:
+        - --collector.disable-defaults
+        - --collector.filesystem
+        - --collector.filesystem.mount-points-include=^/var$
+      prometheus:
+        monitor:
+          relabelings:
+            - sourceLabels: [__meta_kubernetes_pod_node_name]
+              targetLabel: node
+          metricRelabelings:
+            - sourceLabels: [__name__]
+              regex: node_filesystem_(avail|size)_bytes
+              action: keep
+      resources:
+        requests:
+          cpu: 20m
+          memory: 32Mi
+        limits:
+          memory: 128Mi
     kubeApiServer:
       enabled: false
     kubeControllerManager:
@@ -89,6 +110,9 @@ spec:
               repeat_interval: 4h
             - receiver: apprise
         inhibit_rules:
+          - source_matchers: ['alertname="TalosNodeFilesystemSpaceCritical"']
+            target_matchers: ['alertname="TalosNodeFilesystemSpaceLow"']
+            equal: [workload_kind, workload]
           - source_matchers: ['alertname=~"LonghornPVCAlmostFullCritical|LonghornDiskAlmostFullCritical"', 'severity="critical"']
             target_matchers: ['alertname=~"LonghornPVCAlmostFull|LonghornDiskAlmostFull"', 'severity="warning"']
             equal: [namespace, workload_kind, workload]

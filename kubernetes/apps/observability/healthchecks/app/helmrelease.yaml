@@ -1,0 +1,174 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: healthchecks
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: app-template
+      version: 5.4.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  values:
+    controllers:
+      healthchecks:
+        strategy: Recreate
+        serviceAccount:
+          identifier: healthchecks
+        annotations:
+          configmap.reloader.stakater.com/reload: healthchecks-cronjob-pinger
+        initContainers:
+          signing-key:
+            image: &healthchecks_image
+              repository: docker.io/healthchecks/healthchecks
+              tag: v5.0.3
+            command: ["python", "-c"]
+            args:
+              - |
+                import secrets
+                from pathlib import Path
+                from tempfile import NamedTemporaryFile
+
+                key = Path("/data/secret-key")
+                if not key.exists():
+                    with NamedTemporaryFile(mode="w", dir=key.parent, delete=False) as temporary:
+                        temporary.write(secrets.token_urlsafe(64))
+                    Path(temporary.name).replace(key)
+            securityContext: &container_security
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+        containers:
+          app:
+            image: *healthchecks_image
+            env:
+              SITE_ROOT: "https://healthchecks.${SECRET_DOMAIN}"
+              ALLOWED_HOSTS: "healthchecks.${SECRET_DOMAIN},127.0.0.1"
+              SECURE_PROXY_SSL_HEADER: "HTTP_X_FORWARDED_PROTO,https"
+              DB_NAME: /data/hc.sqlite
+              SECRET_KEY_FILE: /data/secret-key
+              DEBUG: "False"
+              REGISTRATION_OPEN: "False"
+              APPRISE_ENABLED: "True"
+              GUNICORN_DISABLE_LOGGING: "True"
+            probes:
+              liveness:
+                enabled: true
+                type: TCP
+              readiness:
+                enabled: true
+                type: TCP
+              startup:
+                enabled: true
+                type: TCP
+                spec:
+                  periodSeconds: 5
+                  failureThreshold: 60
+            securityContext: *container_security
+            resources:
+              requests:
+                cpu: 100m
+                memory: 256Mi
+              limits:
+                memory: 512Mi
+          cronjob-pinger:
+            image:
+              repository: docker.io/library/python
+              tag: 3.15-alpine@sha256:f45f653bdb4fe612ace86462b88f185fbcd54d2a000bff80be87fc09e1605732
+            command: ["python", "-Bu", "/app/cronjob-pinger.py"]
+            securityContext: *container_security
+            resources:
+              requests:
+                cpu: 20m
+                memory: 32Mi
+              limits:
+                memory: 96Mi
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+    serviceAccount:
+      healthchecks:
+        forceRename: healthchecks
+    service:
+      app:
+        controller: healthchecks
+        ports:
+          http:
+            port: 8000
+    ingress:
+      app:
+        className: internal
+        hosts:
+          - host: "healthchecks.${SECRET_DOMAIN}"
+            paths:
+              - path: /
+                service:
+                  identifier: app
+                  port: http
+    persistence:
+      data:
+        type: persistentVolumeClaim
+        storageClass: longhorn
+        accessMode: ReadWriteOnce
+        size: 1Gi
+        retain: true
+      tmp:
+        type: emptyDir
+        advancedMounts:
+          healthchecks:
+            app:
+              - path: /tmp
+      watcher-script:
+        type: configMap
+        name: healthchecks-cronjob-pinger
+        advancedMounts:
+          healthchecks:
+            cronjob-pinger:
+              - path: /app
+                readOnly: true
+      ping-ids:
+        type: projected
+        sources:
+          - secret:
+              name: healthchecks-cronjob-pings
+              optional: true
+        advancedMounts:
+          healthchecks:
+            cronjob-pinger:
+              - path: /etc/healthchecks-ping
+                readOnly: true
+      kube-api:
+        type: projected
+        sources:
+          - serviceAccountToken:
+              expirationSeconds: 3600
+              path: token
+          - configMap:
+              name: kube-root-ca.crt
+              items:
+                - key: ca.crt
+                  path: ca.crt
+        advancedMounts:
+          healthchecks:
+            cronjob-pinger:
+              - path: /var/run/kube-api
+                readOnly: true

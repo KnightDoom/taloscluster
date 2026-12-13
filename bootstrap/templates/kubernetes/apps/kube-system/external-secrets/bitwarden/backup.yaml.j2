@@ -5,8 +5,12 @@ metadata:
   namespace: kube-system
 spec:
   schedule: "0 0 * * *"
+  timeZone: "Etc/UTC"
   concurrencyPolicy: Forbid
   jobTemplate:
+    metadata:
+      labels:
+        healthchecks-pilot: "true"
     spec:
       template:
         spec:

@@ -1,0 +1,57 @@
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: talos-node-disk
+  labels:
+    prometheus: kube-prometheus-stack
+spec:
+  groups:
+    - name: talos-node-disk
+      rules:
+        - record: node:talos_var_free_ratio
+          expr: |
+            min by (node) (
+              node_filesystem_avail_bytes{job="node-exporter",mountpoint="/var"}
+              / (node_filesystem_size_bytes{job="node-exporter",mountpoint="/var"} > 0)
+            )
+        - alert: TalosNodeFilesystemSpaceLow
+          expr: node:talos_var_free_ratio < FILESYSTEM_WARNING_FREE_PERCENT / 100
+          for: 15m
+          labels:
+            severity: warning
+            workload_kind: Node
+            workload: '{{ $labels.node }}'
+          annotations:
+            summary: 'Talos node {{ $labels.node }} has {{ $value | humanizePercentage }} available on /var.'
+        - alert: TalosNodeFilesystemSpaceCritical
+          expr: node:talos_var_free_ratio < FILESYSTEM_CRITICAL_FREE_PERCENT / 100
+          for: 5m
+          labels:
+            severity: critical
+            workload_kind: Node
+            workload: '{{ $labels.node }}'
+          annotations:
+            summary: 'Talos node {{ $labels.node }} has {{ $value | humanizePercentage }} available on /var.'
+        - alert: TalosNodeDiskPressure
+          expr: |
+            max by (node) (kube_node_status_condition{condition="DiskPressure",status="true"} == 1)
+            and on (node) kube_node_info{os_image=~"Talos.*"}
+          for: 5m
+          labels:
+            severity: critical
+            workload_kind: Node
+            workload: '{{ $labels.node }}'
+          annotations:
+            summary: 'Kubelet reports DiskPressure on Talos node {{ $labels.node }}.'
+        - alert: TalosNodeFilesystemMetricsMissing
+          expr: |
+            max by (node) (kube_node_info{os_image=~"Talos.*"})
+            unless on (node) node:talos_var_free_ratio
+          for: 10m
+          labels:
+            severity: warning
+            workload_kind: Node
+            workload: '{{ $labels.node }}'
+          annotations:
+            summary: 'Prometheus has no /var capacity metrics for Talos node {{ $labels.node }}.'

@@ -6,6 +6,8 @@ resources:
   - ./prometheusrule.yaml
   - ./longhorn-prometheusrule.yaml
   - ./longhorn-alert-thresholds.yaml
+  - ./talos-disk-prometheusrule.yaml
+  - ./talos-disk-alert-thresholds.yaml
 replacements:
   - source:
       kind: ConfigMap
@@ -109,3 +111,59 @@ replacements:
       - select: *longhorn_rules
         fieldPaths:
           - spec.groups.[name=longhorn-capacity].rules.[alert=LonghornDiskMetricsMissing].for
+  - source:
+      kind: ConfigMap
+      name: talos-disk-alert-thresholds
+      fieldPath: data.FILESYSTEM_WARNING_FREE_PERCENT
+    targets:
+      - select: &talos_disk_rules
+          kind: PrometheusRule
+          name: talos-node-disk
+        fieldPaths:
+          - spec.groups.[name=talos-node-disk].rules.[alert=TalosNodeFilesystemSpaceLow].expr
+        options:
+          delimiter: " "
+          index: 2
+  - source:
+      kind: ConfigMap
+      name: talos-disk-alert-thresholds
+      fieldPath: data.FILESYSTEM_WARNING_FOR
+    targets:
+      - select: *talos_disk_rules
+        fieldPaths:
+          - spec.groups.[name=talos-node-disk].rules.[alert=TalosNodeFilesystemSpaceLow].for
+  - source:
+      kind: ConfigMap
+      name: talos-disk-alert-thresholds
+      fieldPath: data.FILESYSTEM_CRITICAL_FREE_PERCENT
+    targets:
+      - select: *talos_disk_rules
+        fieldPaths:
+          - spec.groups.[name=talos-node-disk].rules.[alert=TalosNodeFilesystemSpaceCritical].expr
+        options:
+          delimiter: " "
+          index: 2
+  - source:
+      kind: ConfigMap
+      name: talos-disk-alert-thresholds
+      fieldPath: data.FILESYSTEM_CRITICAL_FOR
+    targets:
+      - select: *talos_disk_rules
+        fieldPaths:
+          - spec.groups.[name=talos-node-disk].rules.[alert=TalosNodeFilesystemSpaceCritical].for
+  - source:
+      kind: ConfigMap
+      name: talos-disk-alert-thresholds
+      fieldPath: data.DISK_PRESSURE_FOR
+    targets:
+      - select: *talos_disk_rules
+        fieldPaths:
+          - spec.groups.[name=talos-node-disk].rules.[alert=TalosNodeDiskPressure].for
+  - source:
+      kind: ConfigMap
+      name: talos-disk-alert-thresholds
+      fieldPath: data.FILESYSTEM_METRICS_MISSING_FOR
+    targets:
+      - select: *talos_disk_rules
+        fieldPaths:
+          - spec.groups.[name=talos-node-disk].rules.[alert=TalosNodeFilesystemMetricsMissing].for
