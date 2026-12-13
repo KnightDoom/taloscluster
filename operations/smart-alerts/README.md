@@ -26,7 +26,7 @@ Add any authentication the Apprise endpoint requires to the host's curl config. 
    | Primary email | `openmediavault-notification@localhost.localdomain` |
    | Secondary email | Leave blank |
 
-   OMV uses `localhost` to clear the outbound relay setting. The primary address routes directly to OMV's local notification sink. To keep email delivery as well, retain your current SMTP and recipient settings. Enable **SMART** in the notification categories and enable SMART monitoring for the disks you want to cover. The hook forwards the original subject and body of every notification OMV passes to its sink, including those from other enabled categories. [OMV mail settings](https://raw.githubusercontent.com/openmediavault/openmediavault/7.x/deb/openmediavault/srv/salt/omv/deploy/postfix/files/main.cf.j2) · [Local transport](https://github.com/openmediavault/openmediavault/blob/7.x/deb/openmediavault/srv/salt/omv/deploy/postfix/50transport.sls) · [OMV notification hooks](https://docs.openmediavault.org/en/7.x/administration/general/notifications.html#third-party-notifications)
+   OMV uses `localhost` to clear the outbound relay setting. The primary address routes directly to OMV's local notification sink. To keep email delivery as well, retain your current SMTP and recipient settings. Enable **SMART** in the notification categories and enable SMART monitoring for the disks you want to cover. The hook forwards every notification OMV passes to its sink, including those from other enabled categories. It prefixes the Apprise title with the OMV machine's short hostname and forwards the original message body. [OMV mail settings](https://raw.githubusercontent.com/openmediavault/openmediavault/7.x/deb/openmediavault/srv/salt/omv/deploy/postfix/files/main.cf.j2) · [Local transport](https://github.com/openmediavault/openmediavault/blob/7.x/deb/openmediavault/srv/salt/omv/deploy/postfix/50transport.sls) · [OMV notification hooks](https://docs.openmediavault.org/en/7.x/administration/general/notifications.html#third-party-notifications)
 
 2. Install the hook and review its configuration. The installer places `50apprise` in `/usr/share/openmediavault/notification/sink.d/`. A new config is owned by `root:openmediavault-notify` with mode `0640`.
 
@@ -35,7 +35,9 @@ Add any authentication the Apprise endpoint requires to the host's curl config. 
    sudoedit /etc/openmediavault/apprise.curl
    ```
 
-3. Click **Test** in OMV's notification settings and check the `disk-alerts` topic in ntfy. To verify from the shell, check that `run-parts` lists `50apprise`, then send a sample through the local mail path. With the local mailer settings, the transport lookup below should return `omvnotificationfilter:`.
+   To update an existing OMV installation, copy the updated script to the host and run `sudo sh ./smart-alerts.sh omv` again. The installer keeps the existing curl configuration files.
+
+3. Click **Test** in OMV's notification settings and check the `disk-alerts` topic in ntfy. The title should begin with your OMV hostname in brackets, for example `[omv1] OMV Apprise routing test`. To verify from the shell, check that `run-parts` lists `50apprise`, then send a sample through the local mail path. With the local mailer settings, the transport lookup below should return `omvnotificationfilter:`.
 
    ```sh
    sudo run-parts --test --lsbsysinit /usr/share/openmediavault/notification/sink.d

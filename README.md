@@ -304,7 +304,7 @@ Use an untagged ntfy destination for each saved configuration. Keep the ntfy pub
    | Primary email | `openmediavault-notification@localhost.localdomain` |
    | Secondary email | Leave blank |
 
-2. Save and apply the settings, enable the SMART notification category, and [install the OMV hook](operations/smart-alerts/README.md#install-on-omv-7). Click **Test** and check ntfy `disk-alerts`. The hook also forwards mail-based notifications from the other OMV categories you enable.
+2. Save and apply the settings, enable the SMART notification category, and [install the OMV hook](operations/smart-alerts/README.md#install-on-omv-7). Click **Test** and check that the ntfy `disk-alerts` title begins with the OMV hostname in brackets, for example `[omv1]`. The hook also forwards mail-based notifications from the other OMV categories you enable. If the hook is already installed, copy the updated script to OMV and rerun `sudo sh ./smart-alerts.sh omv`.
 
 ### Proxmox VE notification webhook
 
