@@ -8,7 +8,7 @@ spec:
   chart:
     spec:
       chart: app-template
-      version: 5.3.0
+      version: 5.4.0
       sourceRef:
         kind: HelmRepository
         name: bjw-s
@@ -47,7 +47,7 @@ spec:
           app:
             image:
               repository: fireflyiii/core
-              tag: version-6.7.15
+              tag: version-6.7.17
             env:
               # RADARR__APP__INSTANCENAME: Radarr
               # RADARR__APP__THEME: dark
