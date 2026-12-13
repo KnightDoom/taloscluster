@@ -8,7 +8,7 @@ spec:
   chart:
     spec:
       chart: app-template
-      version: 5.3.0
+      version: 5.4.0
       sourceRef:
         kind: HelmRepository
         name: bjw-s
@@ -30,11 +30,12 @@ spec:
           app:
             image:
               repository: ghcr.io/dgtlmoon/changedetection.io
-              tag: "0.71.1@sha256:abac7e59b7dd891e25b4f9aba264335fc382c4bfd0fea57c33b0aca336784351"
+              tag: "0.71.3@sha256:0f930879aec40b9b9d1d39b07136962393972c434f6b10b9e25046103c522480"
             env:
               PORT: &port 5000
               USE_X_SETTINGS: 1
-              PLAYWRIGHT_DRIVER_URL: ws://localhost:3000/?stealth=1&--disable-web-security=true&--user-data-dir=~/browserless-cache-123
+              PLAYWRIGHT_DRIVER_URL: ws://127.0.0.1:3000
+              ALLOW_NOTIFICATION_DESTINATION_IANA_PRIVATE: true
               TZ: America/New_York
             # envFrom: *envFrom
             probes:
@@ -62,22 +63,26 @@ spec:
                 memory: 4Gi
           browser:
             image:
-              repository: ghcr.io/browserless/chrome
-              tag: latest@sha256:755a3bd2baf0115b0205f520dd7dfa3d988cfe1b26f952d60c4430fee1fa5e0b
+              repository: docker.io/dgtlmoon/sockpuppetbrowser
+              tag: "0.0.5"
               pullPolicy: IfNotPresent
-
+            command: ["/usr/local/bin/entrypoint.sh"]
+            args: ["--host", "127.0.0.1"]
             env:
-              - {name: PORT, value: &port2 3000}
-              - {name: SCREEN_WIDTH, value: "1920"}
-              - {name: SCREEN_HEIGHT, value: "1024"}
-              - {name: SCREEN_DEPTH, value: "16"}
-              - {name: ENABLE_DEBUGGER, value: "false"}
-              - {name: PREBOOT_CHROME, value: "true"}
-              - {name: CONNECTION_TIMEOUT, value: "300000"}
-              - {name: MAX_CONCURRENT_SESSIONS, value: "10"}
-              - {name: CHROME_REFRESH_TIME, value: "600000"}
-              - {name: DEFAULT_BLOCK_ADS, value: "true"}
-              - {name: DEFAULT_STEALTH, value: "true"}
+              HOME: /tmp
+              SCREEN_WIDTH: "1920"
+              SCREEN_HEIGHT: "1024"
+              MAX_CONCURRENT_CHROME_PROCESSES: "3"
+              CHROME_DISABLE_WEB_SECURITY: "false"
+            probes:
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command: ["python3", "/usr/src/app/docker-health-check.py", "--host", "http://127.0.0.1"]
+                  periodSeconds: 30
+                  timeoutSeconds: 6
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -123,6 +128,10 @@ spec:
     persistence:
       datastore:
         existingClaim: changedetection
+        advancedMounts:
+          changedetection:
+            app:
+              - path: /datastore
       # scripts:
         # type: configMap
         # name: radarr-configmap
@@ -133,6 +142,14 @@ spec:
             # readOnly: true
       tmp:
         type: emptyDir
-        globalMounts:
-          - path: /tmp
+        advancedMounts:
+          changedetection:
+            app:
+              - path: /tmp
+      browser-tmp:
+        type: emptyDir
+        advancedMounts:
+          changedetection:
+            browser:
+              - path: /tmp
 
