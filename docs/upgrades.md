@@ -1,4 +1,4 @@
-# Talos and Kubernetes upgrades
+# Cluster and host upgrades
 
 Run repository commands through `mise exec --`. Upgrades are operator actions;
 merging a version change does not upgrade Talos or Kubernetes through Flux.
@@ -76,7 +76,9 @@ Flux state before recovering. Resume only Kustomizations suspended for this
 operation, preserving intentionally suspended resources:
 
 ```sh
-mise exec -- flux --namespace flux-system resume kustomization <name>
+# Replace the example with the Kustomization suspended for this operation.
+name=kube-prometheus-stack
+mise exec -- flux --namespace flux-system resume kustomization "$name"
 ```
 
 The task's successful resume-all also resumes intentionally suspended resources;
@@ -89,7 +91,8 @@ Preview the cluster-wide operation using the explicit control-plane address and
 the target version from rendered `talconfig.yaml`:
 
 ```sh
-mise exec -- talosctl --nodes 192.168.86.26 upgrade-k8s --to <target-version> --dry-run
+target_version=$(mise exec -- yq '.kubernetesVersion' kubernetes/bootstrap/talos/talconfig.yaml)
+mise exec -- talosctl --nodes 192.168.86.26 upgrade-k8s --to "$target_version" --dry-run
 ```
 
 Review bootstrap manifest changes, particularly resources managed by Flux such
@@ -120,3 +123,18 @@ References:
 - [Talos upgrades](https://docs.siderolabs.com/talos/v1.13/configure-your-talos-cluster/lifecycle-management/upgrading-talos)
 - [Kubernetes upgrades](https://docs.siderolabs.com/kubernetes-guides/advanced-guides/upgrading-kubernetes)
 - [Talos support matrix](https://docs.siderolabs.com/talos/v1.13/getting-started/support-matrix)
+
+## Flux and application upgrades
+
+1. Review the target image, chart or operator release notes and its Kubernetes, storage and database requirements. Record the running versions, current Git revision, PVC and dependency health, and a verified recovery point.
+2. For Flux controller changes, check the [Flux upgrade guide](https://fluxcd.io/flux/installation/upgrade/) for API and controller changes and update this repo's bootstrap manifests and any Git-managed Flux versions together. Follow the reviewed installation workflow for the intended cluster.
+3. For Flux-managed applications, change the version in the matching source template and generated manifest. Have the operator render when required, review the PR and reconcile after merge. Check the changed HelmRelease and the associated jobs, endpoints, PVCs and notification path. [Routine maintenance](maintenance.md)
+4. For Longhorn, follow the supported upgrade sequence, take a system backup and verify critical volume backups. Check volumes, replicas, and engines after upgrading. For a stateful app or database schema change, record the compatible restore version and backup before rollout. A Git revert can restore deployment configuration. Data-format recovery uses the saved data and the app's supported restore process. [Longhorn upgrades](https://longhorn.io/docs/1.13.0/deploy/upgrade/) · [PostgreSQL recovery](postgres-recovery.md)
+
+## Control machine and external hosts
+
+- **Control machine.** Record the current checkout revision, make sure you can reach the recovery vault, and check the notification service. Update the OS on its supported release track. Review `mise.toml` and run `mise install` and `mise run install` when tool or Python dependencies change. Recheck Talos, Kubernetes, Git, and the systemd subscriber after restarting. [Control-machine setup](fresh-server.md#control-machine-for-an-existing-cluster)
+- **Proxmox.** Record the installed version, VM placement and storage. Verify recoverable VM backups, console access, network bridge config, and notification targets. Follow the Proxmox release-specific major upgrade checklist, including its preflight tool where supplied. Move or stop guests affected by downtime before updating the host. After reboot, verify host storage, bridges and VM boot. Check the Talos API, passed-through devices, and host notifications. [Proxmox 8 to 9 upgrade example](https://pve.proxmox.com/wiki/Upgrade_from_8_to_9)
+- **OMV.** Protect the OS and data separately and keep `config.xml` as a configuration reference. Verify supported plugins and follow the instructions for the installed release and target release. Plan time for NAS exports to be unavailable. After reboot, check the pool, filesystems, exports, clients, and backup availability. Confirm that the local Apprise hook still works and shows the OMV hostname. [OMV backup and configuration FAQ](https://docs.openmediavault.org/en/7.x/faq.html#can-i-backup-or-restore-an-existing-openmediavault-configuration)
+
+Schedule host changes so a Proxmox reboot and the NAS or backup target outage do not overlap. For hardware replacement see [Migrations](migration.md). For failures during an upgrade, recover the smallest affected component using [Disaster recovery](disaster-recovery.md).

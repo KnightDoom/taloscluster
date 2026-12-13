@@ -14,6 +14,14 @@ This repository manages a Talos Linux Kubernetes cluster with Flux. It is design
 - While `task configure -y` after template edits is normal, this is a USER only action, do not run automatically unless specifically requested by user. This renders templates with `makejinja`, encrypts `*.sops.*` files when needed, and validates manifests with kubeconform.
 - Generated files in `kubernetes/apps/**`, `kubernetes/flux/**`, and `kubernetes/bootstrap/**` may be overwritten by `task configure -y`.
 
+## Fresh setup and operations
+
+- Use [the fresh-server runbook](docs/fresh-server.md) to distinguish a replacement control machine from an empty Talos installation. Use the recovery runbook when rebuilding lost state.
+- Keep `config.sample.yaml` in sync with the structure of private `config.yaml`. Populate the sample with non-secret example values and blank credentials. Keep the private input and original age identity in protected backups. Use `mise exec -- task init` only to initialize an absent config.
+- Keep [notification setup](docs/notifications.md) aligned with the Apprise → ntfy route and live topic names. The control-machine subscriber script lives in `scripts/ntfy-log.py`. Keep `.ntfy-notifications/`, its JSONL history, and its SOPS-encrypted token local and Git-ignored.
+- Keep the [maintenance](docs/maintenance.md), [migration](docs/migration.md), [upgrades](docs/upgrades.md), [disaster recovery](docs/disaster-recovery.md), and [PostgreSQL recovery](docs/postgres-recovery.md) runbooks aligned with the actual workflow. Document prerequisite order, protected backups, recovery checkpoints, and verification for operational changes.
+- Before publishing setup or recovery commands, compare their paths and flags with the repository Taskfiles and the appropriate upstream version. Verify credentials and backup availability without printing their contents.
+
 ## Rendering Flow
 
 - `Taskfile.yaml` task `configure` runs `bootstrap:template`, `bootstrap:secrets`, and `kubernetes:kubeconform`.
