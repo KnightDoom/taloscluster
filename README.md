@@ -288,8 +288,44 @@ Apprise publishes to ntfy. In-cluster senders use the Apprise Kubernetes service
 | --- | --- | --- |
 | `kubernetes-alerts` | `kubernetes-alerts` | Kubernetes pod and workload health, failed Jobs, Longhorn capacity alerts, and Robusta diagnostics |
 | `disk-alerts` | `disk-alerts` | Proxmox SMART alerts and OMV notifications, including SMART, after the host hooks are installed |
+| `proxmox-alerts` | `proxmox-alerts` | Backup successes and failures, replication failures, package updates, HA fencing, and forwarded system mail after the webhook is configured |
 
-Each saved configuration has an untagged ntfy destination. Keep the ntfy publishing credentials in Apprise. If you change a topic, update the destination in Apprise and the subscription in ntfy. For host installation and test notifications, see the [SMART alert setup guide](operations/smart-alerts/README.md).
+Use an untagged ntfy destination for each saved configuration. Keep the ntfy publishing credentials in Apprise. If you change a topic, update the destination in Apprise and the subscription in ntfy. The [host setup guide](operations/smart-alerts/README.md) covers hook installation, authentication, and testing.
+
+### OMV 7 local mailer for Apprise-only delivery
+
+1. In **System → Notification → Settings**, enable notifications and enter these values. For email delivery as well, keep your existing SMTP and recipients. [OMV mail settings](https://raw.githubusercontent.com/openmediavault/openmediavault/7.x/deb/openmediavault/srv/salt/omv/deploy/postfix/files/main.cf.j2) · [OMV notification hooks](https://docs.openmediavault.org/en/7.x/administration/general/notifications.html#third-party-notifications)
+
+   | Field | Value |
+   | --- | --- |
+   | SMTP server and port | `localhost` and `25` |
+   | Encryption and authentication | None and Off |
+   | Sender email | `omv@localhost.localdomain` |
+   | Primary email | `openmediavault-notification@localhost.localdomain` |
+   | Secondary email | Leave blank |
+
+2. Save and apply the settings, enable the SMART notification category, and [install the OMV hook](operations/smart-alerts/README.md#install-on-omv-7). Click **Test** and check ntfy `disk-alerts`. The hook also forwards mail-based notifications from the other OMV categories you enable.
+
+### Proxmox VE notification webhook
+
+1. Create a saved Apprise configuration named `proxmox-alerts`. Grant the ntfy publisher write access and your subscribing account read access to the same-named topic. Add this untagged destination in Apprise with your publisher token. [ntfy topic permissions](https://docs.ntfy.sh/config/#access-control) · [Apprise ntfy URL syntax](https://github.com/caronc/apprise/wiki/Notify_ntfy)
+
+   ```text
+   ntfy://PUBLISH_TOKEN@ntfy.observability.svc.cluster.local:8080/proxmox-alerts?auth=token
+   ```
+
+2. In **Datacenter → Notifications → Notification Targets**, choose **Add → Webhook**. Set the name to `apprise-proxmox`, enable it, select `POST`, and set the URL to `https://apprise.knightd.win/notify/proxmox-alerts`. Add the header `Content-Type` with value `application/json`. Paste this into **Body**. If your endpoint requires credentials, see the [webhook authentication instructions](operations/smart-alerts/README.md#forward-all-proxmox-notification-events). [Proxmox webhook targets](https://github.com/proxmox/pve-docs/blob/master/notifications.adoc#webhook)
+
+   ```handlebars
+   {
+     "title": "{{escape title}}",
+     "body": "{{#if fields.hostname}}Host: {{escape fields.hostname}}\n{{/if}}Severity: {{escape severity}}\n\n{{escape message}}"
+   }
+   ```
+
+3. Save, select the webhook, and click **Test**. Confirm that ntfy receives it on `proxmox-alerts`. Under **Notification Matchers**, add an enabled matcher named `all-to-apprise` with **Always match** and select `apprise-proxmox` under **Targets to Notify**. In the older matcher UI, leave the rule list empty and **Invert match** off. Set each applicable backup job's **Notification Mode** to **Notification System**. [Proxmox matchers](https://github.com/proxmox/pve-docs/blob/master/notifications.adoc#notification-matchers) · [Backup notification modes](https://github.com/proxmox/pve-docs/blob/master/notifications.adoc#notification-mode)
+
+**VM state and outages.** The matcher forwards events Proxmox emits. VM starts, stops, unexpected exits, guest hangs, and host outages require independent checks. Stage 5 will check whether Talos VMs such as `talos0` are running, whether the guest or Kubernetes API is responsive, and whether Proxmox is reachable. Its monitor and Apprise-to-ntfy delivery path will run outside the Proxmox/Talos failure domain. [Proxmox notification events](https://github.com/proxmox/pve-docs/blob/master/notifications.adoc#notification-events)
 
 ## 🤖 Renovate
 
