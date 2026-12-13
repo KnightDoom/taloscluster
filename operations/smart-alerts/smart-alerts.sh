@@ -110,7 +110,7 @@ notify_proxmox() {
 send_omv_notification() {
     response=$(curl -q --config "$1" --proto '=https' --silent \
         --connect-timeout 3 --max-time 10 --output /dev/null --write-out '%{http_code}' \
-        --data-urlencode "title=$subject" --data-urlencode "$body" \
+        --data-urlencode "title=$title" --data-urlencode "$body" \
         --data-urlencode 'type=warning' 2>/dev/null)
     curl_status=$?
     if [ "$curl_status" -ne 0 ]; then
@@ -135,6 +135,10 @@ notify_omv() {
         logger -t omv-apprise -- "OMV notification message file is unavailable"
         return 0
     fi
+
+    hostname=$(uname -n 2>/dev/null) || hostname=
+    short_hostname=${hostname%%.*}
+    title="[${short_hostname:-unknown-host}] $subject"
 
     body="body@$message_file"
     if [ ! -s "$message_file" ]; then
