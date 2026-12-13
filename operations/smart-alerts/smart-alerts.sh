@@ -69,6 +69,19 @@ install_hook() {
     printf 'Installed %s. Follow the setup guide to test delivery to ntfy.\n' "$hook_dir/$hook"
 }
 
+send_proxmox_notification() {
+    status=$(curl --config "$1" --proto '=https' \
+        --silent --show-error --fail --connect-timeout 5 --max-time 20 \
+        --output /dev/null --write-out '%{http_code}' \
+        --data-urlencode "title=$subject" --data-urlencode "body=$message" \
+        --data-urlencode "type=$type") || return "$?"
+
+    case "$status" in
+        2[0-9][0-9]) return 0 ;;
+        *) printf 'Apprise rejected the SMART notification (HTTP %s)\n' "$status" >&2; return 1 ;;
+    esac
+}
+
 notify_proxmox() {
     set -e
 
@@ -79,16 +92,19 @@ notify_proxmox() {
         *) type=warning ;;
     esac
 
-    status=$(curl --config /etc/smartmontools/apprise.curl --proto '=https' \
-        --silent --show-error --fail --connect-timeout 5 --max-time 20 \
-        --output /dev/null --write-out '%{http_code}' \
-        --data-urlencode "title=$subject" --data-urlencode "body=$message" \
-        --data-urlencode "type=$type")
+    backup_config=/etc/smartmontools/apprise-backup.curl
+    if send_proxmox_notification /etc/smartmontools/apprise.curl; then
+        return 0
+    else
+        primary_status=$?
+    fi
 
-    case "$status" in
-        2[0-9][0-9]) return 0 ;;
-        *) printf 'Apprise rejected the SMART notification (HTTP %s)\n' "$status" >&2; return 1 ;;
-    esac
+    if [ ! -e "$backup_config" ]; then
+        return "$primary_status"
+    fi
+
+    printf 'Primary Apprise request failed (exit %s). Trying backup.\n' "$primary_status" >&2
+    send_proxmox_notification "$backup_config"
 }
 
 send_omv_notification() {

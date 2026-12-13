@@ -325,6 +325,14 @@ Use an untagged ntfy destination for each saved configuration. Keep the ntfy pub
 
 3. Save, select the webhook, and click **Test**. Confirm that ntfy receives it on `proxmox-alerts`. Under **Notification Matchers**, add an enabled matcher named `all-to-apprise` with **Always match** and select `apprise-proxmox` under **Targets to Notify**. In the older matcher UI, leave the rule list empty and **Invert match** off. Set each applicable backup job's **Notification Mode** to **Notification System**. [Proxmox matchers](https://github.com/proxmox/pve-docs/blob/master/notifications.adoc#notification-matchers) · [Backup notification modes](https://github.com/proxmox/pve-docs/blob/master/notifications.adoc#notification-mode)
 
+### Backup Apprise and ntfy
+
+The [backup delivery guide](operations/smart-alerts/README.md#backup-notification-delivery) shows how to run both services on an independent host and verify receipt.
+
+- **Backup ntfy.** Add an untagged destination for the second ntfy server in Apprise's `disk-alerts` configuration for OMV and Proxmox SMART. Add it under `proxmox-alerts` for general Proxmox events. Apprise publishes to both servers while it is reachable.
+- **Backup Apprise for the hooks.** On OMV, configure `/etc/openmediavault/apprise-backup.curl`. On Proxmox, configure `/etc/smartmontools/apprise-backup.curl`. Both use the backup Apprise instance's `/notify/disk-alerts` endpoint after a primary failure.
+- **Backup Apprise for the Proxmox webhook.** Add `apprise-proxmox-backup` with the backup instance's `/notify/proxmox-alerts` endpoint. Select both webhooks in `all-to-apprise` so each event is sent to both Apprise instances.
+
 **VM state and outages.** The matcher forwards events Proxmox emits. VM starts, stops, unexpected exits, guest hangs, and host outages require independent checks. Stage 5 will check whether Talos VMs such as `talos0` are running, whether the guest or Kubernetes API is responsive, and whether Proxmox is reachable. Its monitor and Apprise-to-ntfy delivery path will run outside the Proxmox/Talos failure domain. [Proxmox notification events](https://github.com/proxmox/pve-docs/blob/master/notifications.adoc#notification-events)
 
 ## 🤖 Renovate

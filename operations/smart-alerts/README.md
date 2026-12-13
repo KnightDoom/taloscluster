@@ -45,16 +45,7 @@ Add any authentication the Apprise endpoint requires to the host's curl config. 
 
    If the message is missing, check `sudo journalctl -t omv-apprise -n 30` for HTTP or connection errors. You can verify config access with `sudo -u openmediavault-notify test -r /etc/openmediavault/apprise.curl`. A failure in the push request is logged and OMV's existing email route continues.
 
-### Optional backup Apprise for OMV
-
-Create a saved destination on the backup instance. Create the local file with the same permissions as the primary, then set the backup HTTPS URL and its credentials in the editor. The hook tries the backup when the primary returns a non-2xx response or the request fails.
-
-```sh
-sudo touch /etc/openmediavault/apprise-backup.curl
-sudo chown root:openmediavault-notify /etc/openmediavault/apprise-backup.curl
-sudo chmod 0640 /etc/openmediavault/apprise-backup.curl
-sudoedit /etc/openmediavault/apprise-backup.curl
-```
+For OMV notifications on a second ntfy server, [add that destination to Apprise's `disk-alerts` configuration](#add-a-second-ntfy-destination). The [backup Apprise hook setup](#set-up-hook-failover-on-omv-and-proxmox) also covers outages of the primary Apprise instance.
 
 ## Install the Proxmox SMART hook
 
@@ -126,6 +117,146 @@ sudoedit /etc/openmediavault/apprise-backup.curl
 4. Under **Notification Matchers**, click **Add** and name it `all-to-apprise`. Leave it enabled. In **Match Rules**, select **Always match**. On versions with the older matcher UI, leave the rule list empty and **Invert match** off. Under **Targets to Notify**, select `apprise-proxmox` and save. [Proxmox notification matchers](https://github.com/proxmox/pve-docs/blob/master/notifications.adoc#notification-matchers)
 
 5. Under **Datacenter → Backup**, edit each backup job you want routed through this matcher. In **Notifications**, set **Notification Mode** to **Notification System**. Check the next scheduled backup for a notification on `proxmox-alerts`. [Proxmox backup notification modes](https://github.com/proxmox/pve-docs/blob/master/notifications.adoc#notification-mode)
+
+## Backup notification delivery
+
+| Setup | Delivery behavior |
+| --- | --- |
+| Second ntfy destination in the primary Apprise | Apprise sends to both ntfy servers. This covers an ntfy outage while the primary Apprise is reachable. |
+| Backup Apprise in the OMV and Proxmox SMART hooks | The hook tries the backup after a connection error, timeout, or non-2xx response from the primary. |
+| Second webhook target for general Proxmox notifications | Proxmox sends each matching event to both Apprise instances. Each instance can publish to its own ntfy server. |
+
+Run the backup services, their storage, and their HTTPS proxy on a host independent of Proxmox and Talos for cluster outage coverage. Use hostnames reachable from the senders and from your ntfy client. Replace the `example.net` names below with DNS names you control.
+
+### Run a backup ntfy instance
+
+1. On the independent Docker host, save this as `compose.yaml` in its own directory. The named volume persists the subscription access database and the message cache. [ntfy Docker installation](https://docs.ntfy.sh/install/#docker) · [ntfy configuration](https://docs.ntfy.sh/config/#access-control)
+
+   ```yaml
+   services:
+     ntfy:
+       image: docker.io/binwiederhier/ntfy:v2.38
+       command: ["serve"]
+       restart: unless-stopped
+       ports:
+         - "127.0.0.1:18080:8080"
+       environment:
+         NTFY_BASE_URL: https://ntfy-backup.example.net
+         NTFY_LISTEN_HTTP: ":8080"
+         NTFY_BEHIND_PROXY: "true"
+         NTFY_AUTH_DEFAULT_ACCESS: deny-all
+         NTFY_AUTH_FILE: /var/cache/ntfy/auth.db
+         NTFY_CACHE_FILE: /var/cache/ntfy/cache.db
+       volumes:
+         - ntfy-data:/var/cache/ntfy
+   volumes:
+     ntfy-data:
+   ```
+
+   Run `docker compose up -d` and point your HTTPS reverse proxy for `ntfy-backup.example.net` to `http://127.0.0.1:18080`. Use the ntfy proxy configuration for streaming subscriptions. Verify `https://ntfy-backup.example.net/v1/health` returns `{"healthy":true}`. [ntfy reverse proxy setup](https://docs.ntfy.sh/config/#behind-a-proxy-tls-etc)
+
+2. Create regular ntfy users for the Apprise publisher and your ntfy client. The first two commands prompt for passwords. Copy the token printed by the last command into Apprise when adding the destination.
+
+   ```sh
+   docker compose exec ntfy ntfy user add apprise-publisher
+   docker compose exec ntfy ntfy user add alert-reader
+   for topic in disk-alerts proxmox-alerts; do
+     docker compose exec ntfy ntfy access apprise-publisher "$topic" write-only
+     docker compose exec ntfy ntfy access alert-reader "$topic" read-only
+   done
+   docker compose exec ntfy ntfy token add apprise-publisher
+   ```
+
+3. In the ntfy app, add `https://ntfy-backup.example.net` as a separate server. Sign in as `alert-reader` and subscribe to `disk-alerts` and `proxmox-alerts` on that server.
+
+### Add a second ntfy destination
+
+1. In the primary Apprise instance, open `disk-alerts` for OMV and Proxmox SMART alerts. Add this untagged URL alongside the existing destination. Replace `BACKUP_PUBLISH_TOKEN` with the backup ntfy publisher token. [Apprise ntfy URL syntax](https://github.com/caronc/apprise/wiki/Notify_ntfy)
+
+   ```text
+   ntfys://BACKUP_PUBLISH_TOKEN@ntfy-backup.example.net/disk-alerts?auth=token
+   ```
+
+2. For general Proxmox events, open `proxmox-alerts` and add the same URL with `/proxmox-alerts` as the topic path.
+3. Send an OMV **Test** notification and click **Test** on the Proxmox webhook target. Confirm reception on both ntfy servers. The host hooks and Proxmox webhook keep using the primary Apprise URL for this setup.
+
+### Run a backup Apprise instance
+
+1. On the independent Docker host, create a separate directory for Apprise. Save this `compose.yaml` next to an `apprise.env` file. Set the IDs to the service account on that host. [Apprise API container setup](https://docs.linuxserver.io/images/docker-apprise-api/#docker-compose-recommended-click-here-for-more-info) · [Apprise API authentication](https://github.com/caronc/apprise-api#authentication)
+
+   ```yaml
+   services:
+     apprise:
+       image: ghcr.io/linuxserver/apprise-api:2.4.0
+       restart: unless-stopped
+       ports:
+         - "127.0.0.1:18000:8000"
+       env_file: ./apprise.env
+       environment:
+         PUID: "1000"
+         PGID: "1000"
+         APPRISE_STATEFUL_MODE: simple
+         APPRISE_AUTH_REQUIRED: "yes"
+         APPRISE_USER: alert-admin
+       volumes:
+         - apprise-data:/config
+   volumes:
+     apprise-data:
+   ```
+
+   Create `apprise.env` with mode `0600` and set `APPRISE_PASSWORD` there to a generated administrator password. Run `docker compose up -d` and point your HTTPS reverse proxy for `apprise-backup.example.net` to `http://127.0.0.1:18000`.
+
+2. Sign in to the backup Apprise instance and create the saved keys `disk-alerts` and `proxmox-alerts`. Give each key one untagged backup ntfy destination using the URLs above. For Apprise-only redundancy, the backup can publish to the existing ntfy server by using `ntfy.knightd.win` in those URLs and a token from that server. Create a separate login for each key with Apprise access mode **user** so the untagged destinations work with the same payload. Store those credentials in the host curl files or Proxmox webhook secrets.
+
+3. Send a test from each key in the backup Apprise UI and confirm it arrives at the matching topic on the configured ntfy server.
+
+### Set up hook failover on OMV and Proxmox
+
+Reinstall the current [smart-alerts.sh](smart-alerts.sh) on each host using the same command as the primary setup. Create the backup config with the permissions below. The primary config remains in use for the first attempt.
+
+**OMV**
+
+```sh
+sudo touch /etc/openmediavault/apprise-backup.curl
+sudo chown root:openmediavault-notify /etc/openmediavault/apprise-backup.curl
+sudo chmod 0640 /etc/openmediavault/apprise-backup.curl
+sudoedit /etc/openmediavault/apprise-backup.curl
+```
+
+**Proxmox SMART**
+
+```sh
+sudo touch /etc/smartmontools/apprise-backup.curl
+sudo chown root:root /etc/smartmontools/apprise-backup.curl
+sudo chmod 0600 /etc/smartmontools/apprise-backup.curl
+sudoedit /etc/smartmontools/apprise-backup.curl
+```
+
+In both files, fill in the backup URL and its Apprise login.
+
+```text
+url = "https://apprise-backup.example.net/notify/disk-alerts"
+user = "DISK_ALERTS_USER:DISK_ALERTS_PASSWORD"
+```
+
+Verify the backup path from each host. These commands send one test directly through the backup Apprise instance without changing the live primary route.
+
+```sh
+# On OMV
+sudo -u openmediavault-notify curl -q --config /etc/openmediavault/apprise-backup.curl \
+  --fail --data-urlencode "title=OMV backup route test" --data-urlencode "body=Test from $(hostname -s)"
+# On Proxmox
+sudo curl -q --config /etc/smartmontools/apprise-backup.curl \
+  --fail --data-urlencode "title=Proxmox backup route test" --data-urlencode "body=Test from $(hostname -s)"
+```
+
+In a test setup, repeat the host's synthetic notification with the primary URL pointed at a closed local port. Confirm arrival on backup ntfy `disk-alerts`, then restore the primary URL. When combining hook failover with two ntfy destinations on the primary Apprise, a partial delivery can return HTTP `424` and trigger another copy through the backup. [Apprise response codes](https://github.com/caronc/apprise-api#api-response-codes)
+
+### Send general Proxmox notifications to backup Apprise
+
+1. In **Datacenter → Notifications → Notification Targets**, add a second **Webhook** named `apprise-proxmox-backup` and enable it. Set **Method** to `POST`, **URL** to `https://apprise-backup.example.net/notify/proxmox-alerts`, and **Content-Type** to `application/json`. Paste the same **Body** from [the primary webhook](#forward-all-proxmox-notification-events). Set `apprise_basic` to the Base64-encoded backup key's `username:password` and add `Authorization` with value `Basic {{secrets.apprise_basic}}`.
+2. Select the backup target, click **Test**, and confirm arrival on the backup ntfy server.
+3. Edit `all-to-apprise`. Under **Targets to Notify**, select both `apprise-proxmox` and `apprise-proxmox-backup`. Proxmox sends each matching event to both targets, so expect one delivery per subscribed server when both routes are healthy. [Proxmox notification matchers](https://github.com/proxmox/pve-docs/blob/master/notifications.adoc#notification-matchers)
 
 ## Coverage
 
