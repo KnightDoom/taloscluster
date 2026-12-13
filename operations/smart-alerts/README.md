@@ -1,6 +1,6 @@
 # Send OMV and Proxmox alerts to Apprise
 
-Copy this folder to each host and run the installer from this directory. The commands below use `sudo`. In a root shell, omit it and use your editor in place of `sudoedit`. The installer requires `curl` and the host's existing notification service. On later runs it updates the hook and preserves your existing Apprise configuration.
+Copy [smart-alerts.sh](smart-alerts.sh) to each host and run the commands from the directory where you saved it. The script installs a copy of itself as the host's notification hook. It requires `curl` and the host's existing notification service. On later runs it updates the hook and preserves your existing Apprise configuration. In a root shell, omit `sudo` and use your editor in place of `sudoedit`.
 
 ## Set up Apprise once
 
@@ -19,7 +19,7 @@ Add any authentication the Apprise endpoint requires to the host's curl config. 
 2. Install the hook and review its configuration. The installer places `50apprise` in `/usr/share/openmediavault/notification/sink.d/`. A new config is owned by `root:openmediavault-notify` with mode `0640`.
 
    ```sh
-   sudo ./install.sh omv
+   sudo sh ./smart-alerts.sh omv
    sudoedit /etc/openmediavault/apprise.curl
    ```
 
@@ -50,7 +50,7 @@ sudoedit /etc/openmediavault/apprise-backup.curl
 2. Install the hook and review its configuration. The installer places `50-apprise-smart` in `/etc/smartmontools/run.d/`. A new config is owned by `root:root` with mode `0600`.
 
    ```sh
-   sudo ./install.sh proxmox
+   sudo sh ./smart-alerts.sh proxmox
    sudoedit /etc/smartmontools/apprise.curl
    ```
 
