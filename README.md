@@ -286,11 +286,13 @@ Apprise publishes to ntfy. In-cluster senders use the Apprise Kubernetes service
 
 | Apprise saved configuration | ntfy topic | Notifications |
 | --- | --- | --- |
-| `kubernetes-alerts` | `kubernetes-alerts` | Kubernetes pod and workload health, failed Jobs, Longhorn capacity alerts, and Robusta diagnostics |
+| `kubernetes-alerts` | `kubernetes-alerts` | Kubernetes pod and workload health, failed Jobs, Longhorn and Talos disk capacity, DiskPressure, configured CronJob heartbeats, and Robusta diagnostics |
 | `disk-alerts` | `disk-alerts` | Proxmox SMART alerts and OMV notifications, including SMART, after the host hooks are installed |
 | `proxmox-alerts` | `proxmox-alerts` | Backup successes and failures, replication failures, package updates, HA fencing, and forwarded system mail after the webhook is configured |
 
 Use an untagged ntfy destination for each saved configuration. Keep the ntfy publishing credentials in Apprise. If you change a topic, update the destination in Apprise and the subscription in ntfy. The [host setup guide](operations/smart-alerts/README.md) covers hook installation, authentication, and testing.
+
+The [Talos disk and Healthchecks guide](operations/healthchecks/README.md) lists the node alert thresholds and the setup for missed CronJob runs.
 
 ### OMV 7 local mailer for Apprise-only delivery
 

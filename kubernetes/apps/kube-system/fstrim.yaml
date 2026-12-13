@@ -5,10 +5,14 @@ metadata:
   namespace: kube-system
 spec:
   schedule: "0 4 * * 0"          # Sundays 04:00
+  timeZone: "Etc/UTC"
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 2
   failedJobsHistoryLimit: 2
   jobTemplate:
+    metadata:
+      labels:
+        healthchecks-pilot: "true"
     spec:
       backoffLimit: 1
       ttlSecondsAfterFinished: 86400

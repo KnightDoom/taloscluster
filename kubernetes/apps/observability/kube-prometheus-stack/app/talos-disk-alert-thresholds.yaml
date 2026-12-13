@@ -1,0 +1,13 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: talos-disk-alert-thresholds
+data:
+  # Percent available on the Talos /var filesystem.
+  FILESYSTEM_WARNING_FREE_PERCENT: "25"
+  FILESYSTEM_WARNING_FOR: "15m"
+  FILESYSTEM_CRITICAL_FREE_PERCENT: "15"
+  FILESYSTEM_CRITICAL_FOR: "5m"
+  DISK_PRESSURE_FOR: "5m"
+  FILESYSTEM_METRICS_MISSING_FOR: "10m"
