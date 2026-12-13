@@ -24,6 +24,16 @@ spec:
    - kind: ConfigMap
      name: longhorn-helm-values
   values:
+    networkPolicies:
+      # Longhorn Manager serves its API and metrics on the same port.
+      metricsScrapeSources:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+              operator.prometheus.io/name: kube-prometheus-stack-prometheus
     metrics:
       serviceMonitor:
         # -- Setting that allows the creation of a Prometheus ServiceMonitor resource for Longhorn Manager components.
