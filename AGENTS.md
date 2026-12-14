@@ -64,6 +64,11 @@ kubernetes/apps/<namespace>/<app>/...
 
 The namespace-level `kustomization.yaml.j2` should include `namespace.yaml` and each app `ks.yaml`. Each app `ks.yaml.j2` defines a Flux `Kustomization` in the `flux-system` namespace and points `spec.path` at `./kubernetes/apps/<namespace>/<app>/app`.
 
+## Longhorn storage
+
+- Before adding or changing a Longhorn-backed volume, get the volume name from the user or ask them to authorize Longhorn to auto-provision it. Use the name they specify as the CSI volume handle.
+- For a named existing volume, follow the repository's static PV/PVC pattern with a Retain reclaim policy. Confirm the intended handling of existing data before changing a bound claim.
+
 ## YAML Style
 
 - Use YAML anchors for repeated app names where the repo already does this, for example `name: &app radarr` and `app.kubernetes.io/name: *app`.

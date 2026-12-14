@@ -1,0 +1,9 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: healthchecks-checks
+data:
+  # Each key names a kube-system CronJob. Its schedule and time zone come from its spec.
+  bitwarden-backup.grace-seconds: "1800"
+  fstrim-var.grace-seconds: "1800"
