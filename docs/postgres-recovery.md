@@ -127,7 +127,7 @@ snapshot and capture its catalog again.
 
 ## Rebuild and restore after a disaster
 
-Start with the [Talos and Flux bootstrap instructions](../README.md#-getting-started).
+Start with the [disaster recovery guide](disaster-recovery.md#rebuild-from-git-and-data-backups) and the [Talos and Flux bootstrap instructions](fresh-server.md#empty-talos-cluster).
 Recover your private `config.yaml`, SOPS age key, and Git and secret-store access.
 Use the PostgreSQL major version in the backup. This cluster uses PostgreSQL 16.
 

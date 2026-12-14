@@ -48,137 +48,27 @@ The features included will depend on the type of configuration you want to use. 
 
 ## 🚀 Getting Started
 
-Once you have installed Talos on your nodes, there are six stages to getting a Flux-managed cluster up and running.
+Use [Fresh server setup](docs/fresh-server.md) for the full procedure. Pick the path for the machine you are replacing or building.
 
-> [!NOTE]
-> For all stages below the commands **MUST** be ran on your personal workstation within your repository directory
+| Situation | Runbook |
+| --- | --- |
+| Set up a new control machine for the running cluster | [Control machine setup](docs/fresh-server.md#control-machine-for-an-existing-cluster) |
+| Bootstrap an empty Talos cluster and Flux | [Fresh Talos installation](docs/fresh-server.md#empty-talos-cluster) |
+| Subscribe to alerts and set up control-machine logging | [Notification subscriptions](docs/notifications.md) |
+| Check health, backups and upcoming changes | [Routine maintenance](docs/maintenance.md) |
+| Move a VM, replace a host, or migrate persistent data | [Migrations](docs/migration.md) |
+| Upgrade Talos, Kubernetes, or infrastructure | [Upgrades](docs/upgrades.md) |
+| Recover after a failure or data loss | [Disaster recovery](docs/disaster-recovery.md) · [PostgreSQL recovery](docs/postgres-recovery.md) |
 
-### 🎉 Stage 1: Create a Git repository
+Run repository commands from the checkout. On a new control machine, review the mise configuration, then run:
 
-1. Create a new **public** repository by clicking the big green "Use this template" button at the top of this page.
+```sh
+mise trust
+mise install
+mise run install
+```
 
-2. Use `git clone` to download **the repo you just created** to your local workstation and `cd` into it.
-
-### 🌱 Stage 2: Setup your local workstation
-
-1. **Install** and **activate** [mise](https://mise.jdx.dev/) following the instructions for your workstation [here](https://mise.jdx.dev/getting-started.html).
-
-2. Use mise to install the **required** CLI tools.
-
-    ```sh
-    mise trust
-    mise install
-    ```
-
-3. Use mise to install the **required** Python dependencies.
-
-    ```sh
-    mise run install
-    ```
-
-### 🔧 Stage 3: Bootstrap configuration
-
-> [!NOTE]
-> The [config.sample.yaml](./config.sample.yaml) file contains config that is **vital** to the bootstrap process.
-
-1. Generate the `config.yaml` from the [config.sample.yaml](./config.sample.yaml) configuration file.
-
-   📍 _If the below command fails `mise` is either not install or configured incorrectly._
-
-    ```sh
-    task init
-    ```
-
-2. Fill out the `config.yaml` configuration file using the comments in that file as a guide.
-
-3. Run the following command which will generate all the files needed to continue.
-
-    ```sh
-    task configure
-    ```
-
-4. Push you changes to git
-
-   📍 _**Verify** all the `./kubernetes/**/*.sops.*` files are **encrypted** with SOPS_
-
-    ```sh
-    git add -A
-    git commit -m "Initial commit :rocket:"
-    git push
-    ```
-
-### ⛵ Stage 4: Install Kubernetes
-
-1. Deploy your cluster and bootstrap it. This generates secrets, generates the config files for your nodes and applies them. It bootstraps the cluster afterwards, fetches the kubeconfig file and installs Cilium and kubelet-csr-approver. It finishes with some health checks.
-
-    ```sh
-    task bootstrap:talos
-    ```
-
-2. ⚠️ It might take a while for the cluster to be setup (10+ minutes is normal), during which time you will see a variety of error messages like: "couldn't get current server API group list," "error: no matching resources found", etc. This is a normal. If this step gets interrupted, e.g. by pressing <kbd>Ctrl</kbd> + <kbd>C</kbd>, you likely will need to [reset the cluster](#-reset) before trying again.
-
-#### Cluster validation
-
-1. The `kubeconfig` for interacting with your cluster should have been created in the root of your repository.
-
-2. Verify the nodes are online
-
-    ```sh
-    kubectl get nodes -o wide
-    # NAME           STATUS   ROLES                       AGE     VERSION
-    # k8s-0          Ready    control-plane,etcd,master   1h      v1.30.1
-    # k8s-1          Ready    worker                      1h      v1.30.1
-    ```
-
-### 🔹 Stage 6: Install Flux in your cluster
-
-1. Verify Flux can be installed
-
-    ```sh
-    flux check --pre
-    # ► checking prerequisites
-    # ✔ kubectl 1.30.1 >=1.18.0-0
-    # ✔ Kubernetes 1.30.1 >=1.16.0-0
-    # ✔ prerequisites checks passed
-    ```
-
-2. Install Flux and sync the cluster to the Git repository
-
-    ```sh
-    task bootstrap:flux
-    # namespace/flux-system configured
-    # customresourcedefinition.apiextensions.k8s.io/alerts.notification.toolkit.fluxcd.io created
-    # ...
-    ```
-
-3. Verify Flux components are running in the cluster
-
-    ```sh
-    kubectl -n flux-system get pods -o wide
-    # NAME                                       READY   STATUS    RESTARTS   AGE
-    # helm-controller-5bbd94c75-89sb4            1/1     Running   0          1h
-    # kustomize-controller-7b67b6b77d-nqc67      1/1     Running   0          1h
-    # notification-controller-7c46575844-k4bvr   1/1     Running   0          1h
-    # source-controller-7d6875bcb4-zqw9f         1/1     Running   0          1h
-    ```
-
-### 🎤 Verification Steps
-
-_Mic check, 1, 2_ - In a few moments applications should be lighting up like Christmas in July 🎄
-
-1. Output all the common resources in your cluster.
-
-    📍 _Feel free to use the provided [kubernetes tasks](.taskfiles/kubernetes/Taskfile.yaml) for validation of cluster resources or continue to get familiar with the `kubectl` and `flux` CLI tools._
-
-    ```sh
-    task kubernetes:resources
-    ```
-
-2. ⚠️ It might take `cert-manager` awhile to generate certificates, this is normal so be patient.
-
-3. 🏆 **Congratulations** if all goes smooth you will have a Kubernetes cluster managed by Flux and your Git repository is driving the state of your cluster.
-
-4. 🧠 Now it's time to pause and go get some motel motor oil ☕ and admire you made it this far!
+For a new independent cluster, `mise exec -- task init` creates private `config.yaml` from the [redacted sample](config.sample.yaml). Fill in the site-specific settings before rendering. For an existing cluster, restore the original `config.yaml`, age identity and admin credentials from protected storage. The operator reviews the rendered output before running bootstrap or recovery commands.
 
 ## 📣 Flux w/ Cloudflare post installation
 
@@ -210,9 +100,8 @@ If you're having trouble with DNS be sure to check out these two GitHub discussi
 
 #### 📜 Certificates
 
-By default this template will deploy a wildcard certificate using the Let's Encrypt **staging environment**, which prevents you from getting rate-limited by the Let's Encrypt production servers if your cluster doesn't deploy properly (for example due to a misconfiguration). Once you are sure you will keep the cluster up for more than a few hours be sure to switch to the production servers as outlined in `config.yaml`.
+For a new cluster, set `bootstrap_cloudflare.acme.production` to `false` while testing certificate issuance. Once DNS is working, set it to `true`, render and review the change, then verify that the client trusts the production certificate before exposing the application.
 
-📍 _You will need a production certificate to reach internet-exposed applications through `cloudflared`._
 
 #### 🪝 Github Webhook
 
@@ -226,7 +115,7 @@ By default Flux will periodically check your git repository for changes. In orde
     📍 _Hook id and path should look like `/hook/12ebd1e363c641dc3c2e430ecf3cee2b3c7a5ac9e1234506f6f5f3ce1230e123`_
 
     ```sh
-    kubectl -n flux-system get receiver github-receiver -o jsonpath='{.status.webhookPath}'
+    mise exec -- kubectl -n flux-system get receiver github-receiver -o jsonpath='{.status.webhookPath}'
     ```
 
 2. Piece together the full URL with the webhook path appended
@@ -239,16 +128,11 @@ By default Flux will periodically check your git repository for changes. In orde
 
 ## 💥 Reset
 
-There might be a situation where you want to destroy your Kubernetes cluster. The following command will reset your nodes back to maintenance mode, append `--force` to completely format your the Talos installation. Either way the nodes should reboot after the command has run.
-
-```sh
-task talos:reset # --force
-```
+`mise exec -- task talos:reset` destroys cluster state on the configured nodes. Review the target nodes and a verified recovery point before choosing this operation. Use [Disaster recovery](docs/disaster-recovery.md) to select the appropriate recovery path.
 
 ## 🛠️ Talos and Kubernetes Maintenance
 
-Use the [PostgreSQL recovery runbook](docs/postgres-recovery.md) to choose a
-backup and restore PostgreSQL in place or after rebuilding the cluster.
+Use the [maintenance checklist](docs/maintenance.md) for routine health and backup checks. Use [Migrations](docs/migration.md) for planned replacements and [Disaster recovery](docs/disaster-recovery.md) for state loss.
 
 #### ⚙️ Updating Talos node configuration
 
@@ -256,10 +140,9 @@ backup and restore PostgreSQL in place or after rebuilding the cluster.
 
 ```sh
 # (Re)generate the Talos config
-task talos:generate-config
-# Apply the config to the node
-task talos:apply-node HOSTNAME=? MODE=?
-# e.g. task talos:apply-config HOSTNAME=k8s-0 MODE=auto
+mise exec -- task talos:generate-config
+# Example target and mode. Confirm the node before applying.
+mise exec -- task talos:apply-node HOSTNAME=talos1 MODE=auto
 ```
 
 #### ⬆️ Updating Talos and Kubernetes versions
@@ -291,6 +174,8 @@ Apprise publishes to ntfy. In-cluster senders use the Apprise Kubernetes service
 | `proxmox-alerts` | `proxmox-alerts` | Backup successes and failures, replication failures, package updates, HA fencing, and forwarded system mail after the webhook is configured |
 
 Use an untagged ntfy destination for each saved configuration. Keep the ntfy publishing credentials in Apprise. If you change a topic, update the destination in Apprise and the subscription in ntfy. The [host setup guide](operations/smart-alerts/README.md) covers hook installation, authentication, and testing.
+
+Follow [Notification subscriptions and local history](docs/notifications.md) to authorize a read-only subscriber, enroll all three topics, and run the private control-machine logger. See the [observability plan](operations/monitoring-plan.md) for deployment stages.
 
 The [Talos disk and Healthchecks guide](operations/healthchecks/README.md) lists the node alert thresholds and the setup for missed CronJob runs.
 
@@ -347,49 +232,20 @@ The base Renovate configuration in your repository can be viewed at [.github/ren
 
 ## 🐛 Debugging
 
-Below is a general guide on trying to debug an issue with an resource or application. For example, if a workload/resource is not showing up or a pod has started but in a `CrashLoopBackOff` or `Pending` state.
+Start with reconciliation status, pod placement and namespace events. The commands below use the observability namespace as an example.
 
-1. Start by checking all Flux Kustomizations & Git Repository & OCI Repository and verify they are healthy.
+```sh
+mise exec -- flux get sources git -A
+mise exec -- flux get sources oci -A
+mise exec -- flux get kustomizations -A
+mise exec -- flux get helmreleases -A
+mise exec -- kubectl -n observability get pods -o wide
+mise exec -- kubectl -n observability describe deployment healthchecks
+mise exec -- kubectl -n observability logs deploy/healthchecks -c cronjob-pinger --tail=100
+mise exec -- kubectl -n observability get events --sort-by=.metadata.creationTimestamp
+```
 
-    ```sh
-    flux get sources oci -A
-    flux get sources git -A
-    flux get ks -A
-    ```
-
-2. Then check all the Flux Helm Releases and verify they are healthy.
-
-    ```sh
-    flux get hr -A
-    ```
-
-3. Then check the if the pod is present.
-
-    ```sh
-    kubectl -n <namespace> get pods -o wide
-    ```
-
-4. Then check the logs of the pod if its there.
-
-    ```sh
-    kubectl -n <namespace> logs <pod-name> -f
-    # or
-    stern -n <namespace> <fuzzy-name>
-    ```
-
-5. If a resource exists try to describe it to see what problems it might have.
-
-    ```sh
-    kubectl -n <namespace> describe <resource> <name>
-    ```
-
-6. Check the namespace events
-
-    ```sh
-    kubectl -n <namespace> get events --sort-by='.metadata.creationTimestamp'
-    ```
-
-Resolving problems that you have could take some tweaking of your YAML manifests in order to get things working, other times it could be a external factor like permissions on NFS. If you are unable to figure out your problem see the help section below.
+See the [maintenance checklist](docs/maintenance.md) for service, storage, and notification checks.
 
 ## 👉 Help
 
