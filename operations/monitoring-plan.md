@@ -13,6 +13,8 @@
 
 ### 4A · Deploy Gatus with Flux
 
+See the [Gatus setup guide](gatus/README.md) for the manifests and alert verification.
+
 Deploy Gatus in `observability` with a private HTTPS ingress at the proposed `gatus.${SECRET_DOMAIN}`. Store endpoints and alert thresholds in Git, and supply app API credentials through Kubernetes Secrets. Use the existing in-cluster service DNS for media apps and verify that the Gatus pod can reach the LAN addresses for external services. Gatus can publish incidents and recoveries to Apprise with a custom HTTP provider. It can also accept explicit health results from a sender that implements its external-endpoint API. [Self-hosted Gatus](https://github.com/TwiN/gatus#configuration) · [Custom alerts](https://github.com/TwiN/gatus#configuring-custom-alerts) · [External endpoints](https://github.com/TwiN/gatus#external-endpoints)
 
 | Targets | Check |

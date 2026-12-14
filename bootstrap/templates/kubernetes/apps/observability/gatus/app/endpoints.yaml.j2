@@ -1,0 +1,125 @@
+---
+endpoints:
+  - name: Home Assistant
+    group: service
+    url: http://hass-endpoint.external-apps.svc.cluster.local:8123/manifest.json
+    interval: 1m
+    client: &client
+      timeout: 5s
+      ignore-redirect: true
+    conditions: &http-ok
+      - "[STATUS] == 200"
+    alerts:
+      - type: custom
+        description: Home Assistant backend probe.
+
+  - name: Apprise
+    group: delivery
+    url: http://apprise.observability.svc.cluster.local:8000/status
+    interval: 1m
+    client: *client
+    conditions: *http-ok
+
+  - name: ntfy
+    group: delivery
+    url: http://ntfy.observability.svc.cluster.local:8080/v1/health
+    interval: 1m
+    client: *client
+    conditions: *http-ok
+
+  - &arr-web
+    name: Sonarr
+    group: media
+    url: http://sonarr.media.svc.cluster.local/ping
+    interval: 30s
+    client: *client
+    conditions: &http-login
+      - "[STATUS] == any(200, 302, 303, 307, 308)"
+    alerts:
+      - type: custom
+        enabled: $GATUS_ARR_REACHABILITY_ALERTS
+        description: Sonarr web service probe.
+
+  - <<: *arr-web
+    name: Radarr
+    url: http://radarr.media.svc.cluster.local/ping
+    alerts:
+      - type: custom
+        enabled: $GATUS_ARR_REACHABILITY_ALERTS
+        description: Radarr web service probe.
+
+  - <<: *arr-web
+    name: Prowlarr
+    url: http://prowlarr.media.svc.cluster.local/ping
+    alerts:
+      - type: custom
+        enabled: $GATUS_ARR_REACHABILITY_ALERTS
+        description: Prowlarr web service probe.
+
+  - &arr-api
+    name: Sonarr API health
+    group: media
+    enabled: $GATUS_ARR_HEALTH_CHECKS
+    url: http://127.0.0.1:8081/sonarr
+    interval: 30s
+    client: *client
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].errors == 0"
+    alerts:
+      - type: custom
+        description: Sonarr API is unavailable or reports an application health error.
+
+  - <<: *arr-api
+    name: Radarr API health
+    url: http://127.0.0.1:8081/radarr
+    alerts:
+      - type: custom
+        description: Radarr API is unavailable or reports an application health error.
+
+  - <<: *arr-api
+    name: Prowlarr API health
+    url: http://127.0.0.1:8081/prowlarr
+    alerts:
+      - type: custom
+        description: Prowlarr API is unavailable or reports an application health error.
+
+  - &media
+    name: Bazarr
+    group: media
+    url: http://bazarr-app.media.svc.cluster.local:6767/
+    interval: 30s
+    client: *client
+    conditions: *http-ok
+    alerts:
+      - type: custom
+        description: Bazarr web service probe.
+
+  - <<: *media
+    name: Plex
+    url: http://plex.media.svc.cluster.local:32400/identity
+    alerts:
+      - type: custom
+        description: Plex Media Server identity endpoint.
+
+  - <<: *media
+    name: Tautulli
+    url: http://tautuli.media.svc.cluster.local:8181/status
+    conditions: *http-login
+    alerts:
+      - type: custom
+        description: Tautulli service probe.
+
+  - <<: *media
+    name: qBittorrent
+    url: http://qbit-app.media.svc.cluster.local:10095/
+    alerts:
+      - type: custom
+        description: qBittorrent WebUI probe.
+
+  - <<: *media
+    name: SABnzbd
+    url: http://sabnzbd.media.svc.cluster.local/
+    alerts:
+      - type: custom
+        description: SABnzbd web service probe.

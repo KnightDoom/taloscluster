@@ -1,0 +1,39 @@
+---
+# Replace the example names and reserved example addresses with your LAN inventory.
+endpoints:
+  - name: Proxmox example
+    group: service
+    url: tcp://192.0.2.10:8006
+    interval: 1m
+    client:
+      timeout: 5s
+    conditions:
+      - "[CONNECTED] == true"
+    alerts:
+      - type: custom
+        description: Proxmox management port probe.
+
+  - name: OMV example
+    group: service
+    url: http://192.0.2.20/
+    interval: 1m
+    client:
+      timeout: 5s
+      ignore-redirect: true
+    conditions:
+      - "[STATUS] == any(200, 301, 302, 303, 307, 308)"
+    alerts:
+      - type: custom
+        description: OMV management endpoint probe.
+
+  - name: OMV NFS example
+    group: service
+    url: tcp://192.0.2.20:2049
+    interval: 1m
+    client:
+      timeout: 5s
+    conditions:
+      - "[CONNECTED] == true"
+    alerts:
+      - type: custom
+        description: NAS NFS listener probe.

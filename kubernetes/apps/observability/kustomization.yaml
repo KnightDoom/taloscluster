@@ -10,3 +10,4 @@ resources:
   - ./kube-prometheus-stack/ks.yaml
   - ./robusta/ks.yaml
   - ./healthchecks/ks.yaml
+  - ./gatus/ks.yaml

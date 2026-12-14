@@ -1,0 +1,19 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./helmrelease.yaml
+configMapGenerator:
+  - name: gatus-config
+    files:
+      - config.yaml
+      - endpoints.yaml
+  - name: gatus-defaults
+    literals:
+      - GATUS_ARR_HEALTH_CHECKS=false
+      - GATUS_ARR_REACHABILITY_ALERTS=true
+  - name: gatus-arr-health
+    files:
+      - arr-health.py
+generatorOptions:
+  disableNameSuffixHash: true

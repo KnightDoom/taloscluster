@@ -172,10 +172,12 @@ Apprise publishes to ntfy. In-cluster senders use the Apprise Kubernetes service
 | `kubernetes-alerts` | `kubernetes-alerts` | Kubernetes pod and workload health, failed Jobs, Longhorn and Talos disk capacity, DiskPressure, configured CronJob heartbeats, and Robusta diagnostics |
 | `disk-alerts` | `disk-alerts` | Proxmox SMART alerts and OMV notifications, including SMART, after the host hooks are installed |
 | `proxmox-alerts` | `proxmox-alerts` | Backup successes and failures, replication failures, package updates, HA fencing, and forwarded system mail after the webhook is configured |
+| `service-alerts` | `service-alerts` | Gatus Down and Recovery notifications for external services |
+| `media-alerts` | `media-alerts` | Gatus Down and Recovery notifications for media services and enabled *arr health checks |
 
 Use an untagged ntfy destination for each saved configuration. Keep the ntfy publishing credentials in Apprise. If you change a topic, update the destination in Apprise and the subscription in ntfy. The [host setup guide](operations/smart-alerts/README.md) covers hook installation, authentication, and testing.
 
-Follow [Notification subscriptions and local history](docs/notifications.md) to authorize a read-only subscriber, enroll all three topics, and run the private control-machine logger. See the [observability plan](operations/monitoring-plan.md) for deployment stages.
+Follow [Notification subscriptions and local history](docs/notifications.md) to authorize a read-only subscriber, enroll all three topics, and run the private control-machine logger. See the [observability plan](operations/monitoring-plan.md) for deployment stages. The [Gatus guide](operations/gatus/README.md) covers Stage 4A probes, API keys, and alert topics.
 
 The [Talos disk and Healthchecks guide](operations/healthchecks/README.md) lists the node alert thresholds, the named Longhorn volume, and the one-time setup for Git-managed missed-CronJob checks.
 

@@ -1,0 +1,125 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: gatus
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: app-template
+      version: 5.4.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  values:
+    controllers:
+      gatus:
+        strategy: Recreate
+        annotations:
+          configmap.reloader.stakater.com/reload: gatus-config,gatus-defaults,gatus-probe-settings,gatus-site-endpoints,gatus-arr-health
+          secret.reloader.stakater.com/reload: gatus-api-keys
+        containers:
+          app:
+            image:
+              repository: ghcr.io/twin/gatus
+              tag: v5.38.0@sha256:085ed63da963728965d00a3c78aa6167e3bf135218485b893201758e079e8415
+            env:
+              GATUS_CONFIG_PATH: /config
+            envFrom:
+              - configMapRef:
+                  name: gatus-defaults
+              - configMapRef:
+                  name: gatus-probe-settings
+                  optional: true
+            probes:
+              readiness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: 8080
+                  periodSeconds: 10
+              liveness: *probe
+            securityContext: &container-security
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+            resources:
+              requests:
+                cpu: 20m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+          arr-health:
+            image:
+              repository: docker.io/library/python
+              tag: 3.15-alpine@sha256:f45f653bdb4fe612ace86462b88f185fbcd54d2a000bff80be87fc09e1605732
+            command: ["python", "-Bu", "/probes/arr-health.py"]
+            envFrom:
+              - secretRef:
+                  name: gatus-api-keys
+                  optional: true
+            securityContext: *container-security
+            resources:
+              requests:
+                cpu: 10m
+                memory: 24Mi
+              limits:
+                memory: 64Mi
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+    service:
+      app:
+        controller: gatus
+        ports:
+          http:
+            port: 8080
+    ingress:
+      app:
+        className: internal
+        hosts:
+          - host: "gatus.${SECRET_DOMAIN}"
+            paths:
+              - path: /
+                service:
+                  identifier: app
+                  port: http
+    persistence:
+      config:
+        type: projected
+        sources:
+          - configMap:
+              name: gatus-config
+          - configMap:
+              name: gatus-site-endpoints
+              optional: true
+        advancedMounts:
+          gatus:
+            app:
+              - path: /config
+                readOnly: true
+      arr-health:
+        type: configMap
+        name: gatus-arr-health
+        advancedMounts:
+          gatus:
+            arr-health:
+              - path: /probes
+                readOnly: true
