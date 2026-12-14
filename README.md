@@ -177,7 +177,7 @@ Use an untagged ntfy destination for each saved configuration. Keep the ntfy pub
 
 Follow [Notification subscriptions and local history](docs/notifications.md) to authorize a read-only subscriber, enroll all three topics, and run the private control-machine logger. See the [observability plan](operations/monitoring-plan.md) for deployment stages.
 
-The [Talos disk and Healthchecks guide](operations/healthchecks/README.md) lists the node alert thresholds and the setup for missed CronJob runs.
+The [Talos disk and Healthchecks guide](operations/healthchecks/README.md) lists the node alert thresholds, the named Longhorn volume, and the one-time setup for Git-managed missed-CronJob checks.
 
 ### OMV 7 local mailer for Apprise-only delivery
 

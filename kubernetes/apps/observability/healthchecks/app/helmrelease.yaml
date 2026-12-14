@@ -55,7 +55,7 @@ spec:
             image: *healthchecks_image
             env:
               SITE_ROOT: "https://healthchecks.${SECRET_DOMAIN}"
-              ALLOWED_HOSTS: "healthchecks.${SECRET_DOMAIN},127.0.0.1"
+              ALLOWED_HOSTS: "healthchecks.${SECRET_DOMAIN},127.0.0.1,healthchecks.observability.svc.cluster.local"
               SECURE_PROXY_SSL_HEADER: "HTTP_X_FORWARDED_PROTO,https"
               DB_NAME: /data/hc.sqlite
               SECRET_KEY_FILE: /data/secret-key
@@ -126,11 +126,7 @@ spec:
                   port: http
     persistence:
       data:
-        type: persistentVolumeClaim
-        storageClass: longhorn
-        accessMode: ReadWriteOnce
-        size: 1Gi
-        retain: true
+        existingClaim: healthchecks-data
       tmp:
         type: emptyDir
         advancedMounts:

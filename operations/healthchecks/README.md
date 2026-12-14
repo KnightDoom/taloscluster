@@ -17,52 +17,61 @@ To change a threshold or duration, update [the ConfigMap template](../../bootstr
 
 After rollout, run `node:talos_var_free_ratio` in Prometheus and confirm that each Talos node appears.
 
+## Storage
+
+The Healthchecks deployment mounts the static `healthchecks-data` claim, backed by the existing Longhorn volume named `healthchecks`. Create or restore that named 1 GiB ReadWriteOnce volume before deploying to an empty cluster. The deployment initializes its local database when the volume is empty. The previous dynamically provisioned claim is named `healthchecks`. Its backing PV has a Retain reclaim policy. Use the steps below to recreate the project on the named volume.
+
 ## Enable the Healthchecks pilot
 
-1. Once the `healthchecks` HelmRelease is ready, create a local administrator. Supply an email address and a password when prompted. Visit `https://healthchecks.knightd.win` from the internal network and log in with that email and password.
+1. Once the `healthchecks` HelmRelease is ready, create a local administrator if needed. Supply an email and password, then sign in at `https://healthchecks.knightd.win` from the internal network.
 
    ```sh
    mise exec -- kubectl -n observability exec -it deploy/healthchecks -c app -- ./manage.py createsuperuser
    ```
 
-2. Create both checks in the same project. Choose **Cron** scheduling and use these values.
-
-   | Check name | Cron expression | Time zone | Grace time |
-   | --- | --- | --- | --- |
-   | `bitwarden-backup` | `0 0 * * *` | UTC | 30 minutes |
-   | `fstrim-var` | `0 4 * * 0` | UTC | 30 minutes |
-
-3. Open **Integrations → Add Integration → Apprise** and enter this URL. Assign the integration to both checks. Remove or unassign any default email integration for these checks so they deliver through Apprise. [Apprise API URL format](https://github.com/caronc/apprise/wiki/Notify_apprise_api)
+2. Open the project that will hold the pilot checks. Under **Integrations**, add one Apprise integration with this URL. The provisioner assigns the project's single Apprise integration to each pilot check. [Apprise API URL format](https://github.com/caronc/apprise/wiki/Notify_apprise_api)
 
    ```text
    apprise://apprise.observability.svc.cluster.local:8000/kubernetes-alerts
    ```
 
-4. Copy the UUID after `/ping/` from each check's ping URL. Use the following Bash commands to create the Secret without storing the UUIDs in Git or passing them as command arguments.
+3. In **Project Settings**, create a **read-write** Healthchecks Management API key for that project. Use this Bash command to store it in the provisioning Secret. The prompt hides the key and the pipeline passes it directly to Kubernetes. [Healthchecks API authentication](https://healthchecks.io/docs/api/#authentication)
 
    ```bash
    (
      set -euo pipefail
-     umask 077
-     ping_dir=$(mktemp -d)
-     trap 'rm -rf -- "$ping_dir"' EXIT
-
-     for check in bitwarden-backup fstrim-var; do
-       read -rs -p "Paste the Healthchecks ping UUID for $check: " ping_id
-       printf '\n'
-       printf '%s' "$ping_id" > "$ping_dir/$check"
-     done
-
-     mise exec -- kubectl -n observability create secret generic healthchecks-cronjob-pings \
-       --from-file="bitwarden-backup=$ping_dir/bitwarden-backup" \
-       --from-file="fstrim-var=$ping_dir/fstrim-var" \
-       --dry-run=client -o yaml |
-       mise exec -- kubectl apply -f -
+     read -rs -p "Paste the Healthchecks read-write API key: " api_key
+     printf '\n'
+     test -n "$api_key"
+     printf '%s' "$api_key" |
+       mise exec -- kubectl -n observability create secret generic healthchecks-management-api \
+         --from-file=api-key=/dev/stdin --dry-run=client -o yaml |
+       mise exec -- kubectl apply --server-side -f -
    )
    ```
 
-5. Confirm that each check shows a ping after its next successful scheduled Job. Healthchecks starts monitoring a new check after its first ping. The watcher uses successful scheduled Jobs from the preceding 12 hours, so an older run cannot stand in for this pilot's next expected run. [Healthchecks ping API](https://healthchecks.io/docs/http_api/)
+4. Allow up to 15 minutes for the `healthchecks-provisioner` CronJob. It reads the schedule and time zone from each CronJob and the grace period from the ConfigMap. It creates the checks or adopts matching existing checks in that project, then writes their UUIDs to the heartbeat Secret. The watcher picks up the projected Secret automatically.
 
-To verify the alert route, create a temporary check in the same project with a one-minute schedule and grace time. Send its first ping, wait for a Down notification in ntfy, then send another ping and verify recovery. Delete the temporary check afterward.
+   ```sh
+   mise exec -- kubectl -n observability get cronjob healthchecks-provisioner
+   mise exec -- kubectl -n observability get jobs --sort-by=.metadata.creationTimestamp
+   mise exec -- kubectl -n observability get secret healthchecks-cronjob-pings \
+     -o go-template='{{range $key, $value := .data}}{{println $key}}{{end}}'
+   ```
+
+   The Secret should list `bitwarden-backup` and `fstrim-var`. If provisioning fails, check the latest provisioner Job's logs for the error. Confirm that the key is read-write and that it belongs to the project containing the Apprise integration.
+
+5. Check that each monitor shows a ping after its next successful scheduled run. Healthchecks starts evaluating a new check after its first ping. The watcher accepts successful scheduled Jobs from the preceding 12 hours. [Healthchecks ping API](https://healthchecks.io/docs/http_api/)
+
+To verify the alert route immediately, create a temporary check in the same project with a one-minute interval and grace period. Assign the Apprise integration to that check. Send its first ping, wait for a Down notification on `kubernetes-alerts`, then send another ping and verify recovery. Delete the temporary check afterward.
+
+## Change the pilot settings in Git
+
+Change grace periods in the [healthchecks-checks ConfigMap template](../../bootstrap/templates/kubernetes/apps/observability/healthchecks/app/checks.yaml.j2) and its [generated manifest](../../kubernetes/apps/observability/healthchecks/app/checks.yaml). Change schedules and time zones in the corresponding CronJob templates and generated manifests. The provisioner applies changes on its next run and keeps the existing check UUIDs and history.
+
+| Check | Current CronJob schedule | Time zone | Grace |
+| --- | --- | --- | --- |
+| `bitwarden-backup` | `0 0 * * *` | UTC | 30 minutes |
+| `fstrim-var` | `0 4 * * 0` | UTC | 30 minutes |
 
 The watcher polls Kubernetes every 30 seconds. It uses the scheduled Job's Kubernetes timestamp and ignores manual reruns. A failed Job or a schedule that never creates a Job leaves Healthchecks waiting for success. The pilot depends on the cluster, Healthchecks, Longhorn and Apprise. Independent alerts for a full cluster outage are Stage 5.
