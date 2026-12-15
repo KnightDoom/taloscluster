@@ -1,0 +1,21 @@
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: wstunnel-restrictions
+type: Opaque
+stringData:
+  restrictions.yaml: |
+    restrictions:
+      - name: wireguard
+        match:
+          - !Any
+        allow:
+          - !Tunnel
+            protocol:
+              - Udp
+            port:
+              - 51823
+            host: '^[0-9.]+$'
+            cidr:
+              - "${WSTUNNEL_BACKEND_IP}/32"
