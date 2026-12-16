@@ -4,7 +4,9 @@ originRequest:
 
 ingress:
   - hostname: "wgt.${SECRET_DOMAIN}"
-    service: http_status:404
+    service: http://wstunnel.network.svc.cluster.local:8080
+    originRequest:
+      http2Origin: false
   - hostname: "${SECRET_DOMAIN}"
     service: https://ingress-nginx-external-controller.network.svc.cluster.local:443
   - hostname: "*.${SECRET_DOMAIN}"
