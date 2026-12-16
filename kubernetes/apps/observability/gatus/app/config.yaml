@@ -1,0 +1,27 @@
+---
+storage:
+  type: memory
+
+ui:
+  title: Service health
+
+alerting:
+  custom:
+    url: http://apprise.observability.svc.cluster.local:8000/notify/[ENDPOINT_GROUP]-alerts
+    method: POST
+    headers:
+      Content-Type: application/json
+    body: |
+      {
+        "title": "Gatus: [ENDPOINT_NAME] [ALERT_TRIGGERED_OR_RESOLVED]",
+        "body": "[ALERT_DESCRIPTION] Check the Gatus status page for details."
+      }
+    placeholders:
+      ALERT_TRIGGERED_OR_RESOLVED:
+        TRIGGERED: Down
+        RESOLVED: Recovery
+    default-alert:
+      enabled: true
+      failure-threshold: 3
+      success-threshold: 2
+      send-on-resolved: true

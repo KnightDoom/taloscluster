@@ -1,0 +1,109 @@
+---
+endpoints:
+  - name: Home Assistant
+    group: service
+    url: http://hass-endpoint.external-apps.svc.cluster.local:8123/manifest.json
+    interval: 1m
+    client: &client
+      timeout: 5s
+      ignore-redirect: true
+    conditions: &http-ok
+      - "[STATUS] == 200"
+    alerts:
+      - type: custom
+        description: Home Assistant backend probe.
+
+  - name: Apprise
+    group: delivery
+    url: http://apprise.observability.svc.cluster.local:8000/status
+    interval: 1m
+    client: *client
+    conditions: *http-ok
+
+  - name: ntfy
+    group: delivery
+    url: http://ntfy.observability.svc.cluster.local:8080/v1/health
+    interval: 1m
+    client: *client
+    conditions: *http-ok
+
+  - name: Prometheus
+    group: delivery
+    url: http://kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090/-/ready
+    interval: 1m
+    client: *client
+    conditions: *http-ok
+
+#% for app in ["sonarr", "radarr", "prowlarr"] %#
+  - name: #{ app | capitalize }#
+    group: media
+    url: http://#{ app }#.media.svc.cluster.local/#{ app }#/ping
+    interval: 30s
+    client: *client
+    conditions: *http-ok
+
+  - name: #{ app | capitalize }# API health
+    group: media
+    url: http://kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090/api/v1/query
+    method: POST
+    headers:
+      Content-Type: application/x-www-form-urlencoded
+    # Return the highest error value, or zero if there are no errors, only when
+    # the exporter is scraping successfully and has both status and health data.
+#% set labels = 'namespace="media",endpoint="exportarr",job="' ~ app ~ '"' %#
+    body: >-
+      query=(max(#{ app }#_system_health_issues{#{ labels }#,type=~"(?i)error"}) or vector(0))
+      and (min(up{#{ labels }#}) == 1)
+      and (min(#{ app }#_system_status{#{ labels }#}) == 1)
+      and count(#{ app }#_system_health_issues{#{ labels }#})
+    interval: 1m
+    client: *client
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].status == success"
+      - "[BODY].data.result[0].value[1] == 0"
+    alerts:
+      - type: custom
+        description: #{ app | capitalize }# reports an application health error or its Exportarr health data is unavailable.
+#% endfor %#
+
+  - &media
+    name: Bazarr
+    group: media
+    url: http://bazarr-app.media.svc.cluster.local:6767/
+    interval: 30s
+    client: *client
+    conditions: *http-ok
+    alerts:
+      - type: custom
+        description: Bazarr web service probe.
+
+  - <<: *media
+    name: Plex
+    url: http://plex.media.svc.cluster.local:32400/identity
+    alerts:
+      - type: custom
+        description: Plex Media Server identity endpoint.
+
+  - <<: *media
+    name: Tautulli
+    url: http://tautuli.media.svc.cluster.local:8181/status
+    conditions:
+      - "[STATUS] == any(200, 302, 303, 307, 308)"
+    alerts:
+      - type: custom
+        description: Tautulli service probe.
+
+  - <<: *media
+    name: qBittorrent
+    url: http://qbit-app.media.svc.cluster.local:10095/
+    alerts:
+      - type: custom
+        description: qBittorrent WebUI probe.
+
+  - <<: *media
+    name: SABnzbd
+    url: http://sabnzbd.media.svc.cluster.local/
+    alerts:
+      - type: custom
+        description: SABnzbd web service probe.

@@ -1,0 +1,164 @@
+---
+endpoints:
+  - name: Home Assistant
+    group: service
+    url: http://hass-endpoint.external-apps.svc.cluster.local:8123/manifest.json
+    interval: 1m
+    client: &client
+      timeout: 5s
+      ignore-redirect: true
+    conditions: &http-ok
+      - "[STATUS] == 200"
+    alerts:
+      - type: custom
+        description: Home Assistant backend probe.
+
+  - name: Apprise
+    group: delivery
+    url: http://apprise.observability.svc.cluster.local:8000/status
+    interval: 1m
+    client: *client
+    conditions: *http-ok
+
+  - name: ntfy
+    group: delivery
+    url: http://ntfy.observability.svc.cluster.local:8080/v1/health
+    interval: 1m
+    client: *client
+    conditions: *http-ok
+
+  - name: Prometheus
+    group: delivery
+    url: http://kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090/-/ready
+    interval: 1m
+    client: *client
+    conditions: *http-ok
+
+  - name: Sonarr
+    group: media
+    url: http://sonarr.media.svc.cluster.local/sonarr/ping
+    interval: 30s
+    client: *client
+    conditions: *http-ok
+
+  - name: Sonarr API health
+    group: media
+    url: http://kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090/api/v1/query
+    method: POST
+    headers:
+      Content-Type: application/x-www-form-urlencoded
+    # Return the highest error value, or zero if there are no errors, only when
+    # the exporter is scraping successfully and has both status and health data.
+    body: >-
+      query=(max(sonarr_system_health_issues{namespace="media",endpoint="exportarr",job="sonarr",type=~"(?i)error"}) or vector(0))
+      and (min(up{namespace="media",endpoint="exportarr",job="sonarr"}) == 1)
+      and (min(sonarr_system_status{namespace="media",endpoint="exportarr",job="sonarr"}) == 1)
+      and count(sonarr_system_health_issues{namespace="media",endpoint="exportarr",job="sonarr"})
+    interval: 1m
+    client: *client
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].status == success"
+      - "[BODY].data.result[0].value[1] == 0"
+    alerts:
+      - type: custom
+        description: Sonarr reports an application health error or its Exportarr health data is unavailable.
+  - name: Radarr
+    group: media
+    url: http://radarr.media.svc.cluster.local/radarr/ping
+    interval: 30s
+    client: *client
+    conditions: *http-ok
+
+  - name: Radarr API health
+    group: media
+    url: http://kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090/api/v1/query
+    method: POST
+    headers:
+      Content-Type: application/x-www-form-urlencoded
+    # Return the highest error value, or zero if there are no errors, only when
+    # the exporter is scraping successfully and has both status and health data.
+    body: >-
+      query=(max(radarr_system_health_issues{namespace="media",endpoint="exportarr",job="radarr",type=~"(?i)error"}) or vector(0))
+      and (min(up{namespace="media",endpoint="exportarr",job="radarr"}) == 1)
+      and (min(radarr_system_status{namespace="media",endpoint="exportarr",job="radarr"}) == 1)
+      and count(radarr_system_health_issues{namespace="media",endpoint="exportarr",job="radarr"})
+    interval: 1m
+    client: *client
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].status == success"
+      - "[BODY].data.result[0].value[1] == 0"
+    alerts:
+      - type: custom
+        description: Radarr reports an application health error or its Exportarr health data is unavailable.
+  - name: Prowlarr
+    group: media
+    url: http://prowlarr.media.svc.cluster.local/prowlarr/ping
+    interval: 30s
+    client: *client
+    conditions: *http-ok
+
+  - name: Prowlarr API health
+    group: media
+    url: http://kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090/api/v1/query
+    method: POST
+    headers:
+      Content-Type: application/x-www-form-urlencoded
+    # Return the highest error value, or zero if there are no errors, only when
+    # the exporter is scraping successfully and has both status and health data.
+    body: >-
+      query=(max(prowlarr_system_health_issues{namespace="media",endpoint="exportarr",job="prowlarr",type=~"(?i)error"}) or vector(0))
+      and (min(up{namespace="media",endpoint="exportarr",job="prowlarr"}) == 1)
+      and (min(prowlarr_system_status{namespace="media",endpoint="exportarr",job="prowlarr"}) == 1)
+      and count(prowlarr_system_health_issues{namespace="media",endpoint="exportarr",job="prowlarr"})
+    interval: 1m
+    client: *client
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].status == success"
+      - "[BODY].data.result[0].value[1] == 0"
+    alerts:
+      - type: custom
+        description: Prowlarr reports an application health error or its Exportarr health data is unavailable.
+
+  - &media
+    name: Bazarr
+    group: media
+    url: http://bazarr-app.media.svc.cluster.local:6767/
+    interval: 30s
+    client: *client
+    conditions: *http-ok
+    alerts:
+      - type: custom
+        description: Bazarr web service probe.
+
+  - <<: *media
+    name: Plex
+    url: http://plex.media.svc.cluster.local:32400/identity
+    alerts:
+      - type: custom
+        description: Plex Media Server identity endpoint.
+
+  - <<: *media
+    name: Tautulli
+    url: http://tautuli.media.svc.cluster.local:8181/status
+    conditions:
+      - "[STATUS] == any(200, 302, 303, 307, 308)"
+    alerts:
+      - type: custom
+        description: Tautulli service probe.
+
+  - <<: *media
+    name: qBittorrent
+    url: http://qbit-app.media.svc.cluster.local:10095/
+    alerts:
+      - type: custom
+        description: qBittorrent WebUI probe.
+
+  - <<: *media
+    name: SABnzbd
+    url: http://sabnzbd.media.svc.cluster.local/
+    alerts:
+      - type: custom
+        description: SABnzbd web service probe.

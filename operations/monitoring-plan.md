@@ -13,18 +13,20 @@
 
 ### 4A · Deploy Gatus with Flux
 
-Deploy Gatus in `observability` with a private HTTPS ingress at the proposed `gatus.${SECRET_DOMAIN}`. Store endpoints and alert thresholds in Git, and supply app API credentials through Kubernetes Secrets. Use the existing in-cluster service DNS for media apps and verify that the Gatus pod can reach the LAN addresses for external services. Gatus can publish incidents and recoveries to Apprise with a custom HTTP provider. It can also accept explicit health results from a sender that implements its external-endpoint API. [Self-hosted Gatus](https://github.com/TwiN/gatus#configuration) · [Custom alerts](https://github.com/TwiN/gatus#configuring-custom-alerts) · [External endpoints](https://github.com/TwiN/gatus#external-endpoints)
+See the [Gatus setup guide](gatus/README.md) for the manifests and alert verification.
+
+Deploy Gatus in `observability` with a private HTTPS ingress at the proposed `gatus.${SECRET_DOMAIN}`. Store endpoints and alert thresholds in Git. Reuse the media health metrics that Prometheus already scrapes from Exportarr. Use the existing in-cluster service DNS for media apps and verify that the Gatus pod can reach the LAN addresses for external services. Gatus can publish incidents and recoveries to Apprise with a custom HTTP provider. It can also accept explicit health results from a sender that implements its external-endpoint API. [Self-hosted Gatus](https://github.com/TwiN/gatus#configuration) · [Custom alerts](https://github.com/TwiN/gatus#configuring-custom-alerts) · [External endpoints](https://github.com/TwiN/gatus#external-endpoints)
 
 | Targets | Check |
 | --- | --- |
 | Proxmox | Probe the management endpoint of each intended host on the LAN. Use an application response where practical and verify TLS for HTTPS checks. |
 | OMV | Check the administration endpoint. Add a separate TCP NFS check for the NAS serving the Longhorn backup export where NFS access is in scope. |
 | Home Assistant | Check a stable response from the Home Assistant backend. Use the LAN service endpoint so a login proxy cannot pass a check while the backend is down. |
-| Sonarr, Radarr, Prowlarr | Query each app's authenticated health API. Check HTTP and JSON validity and flag persistent actionable health errors, such as a failed download-client or indexer connection. Test the conditions against healthy, warning and error responses from the deployed API versions. |
+| Sonarr, Radarr, Prowlarr | Query Exportarr system health and status metrics through Prometheus. Alert on persistent errors or missing or failed telemetry. Show each web probe on the status page. |
 | Bazarr, Plex, Tautulli, qBittorrent and SABnzbd | Check application reachability over the existing internal services. Use an authenticated read-only request where the web page alone cannot confirm application health. |
-| Apprise and ntfy | Show health of the notification services on the status page. Stage 5 validates alert delivery when the in-cluster path fails. |
+| Apprise, ntfy, and Prometheus | Show health of the notification and metrics services on the status page. Stage 5 validates alert delivery when the in-cluster path fails. |
 
-Start with one probe per minute for LAN services and every 30 seconds for media services. Open an incident after **three consecutive failures** and send recovery after **two consecutive passes**. Use one incident and one recovery per transition and leave repeated reminders off initially. Review any overlapping Uptime Kuma checks before enabling delivery. [Gatus alert thresholds](https://gatus.io/docs/alerting-getting-started)
+Start with one probe per minute for LAN services and Exportarr-backed API health, and every 30 seconds for media web services. Open an incident after **three consecutive failures** and send recovery after **two consecutive passes**. Use one incident and one recovery per transition and leave repeated reminders off initially. Review any overlapping Uptime Kuma checks before enabling delivery. [Gatus alert thresholds](https://gatus.io/docs/alerting-getting-started)
 
 ### 4B · Wire notifications from the existing media apps
 
