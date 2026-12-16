@@ -7,10 +7,10 @@ resources:
   # Include secret.sops.yaml only if required
   - ./secret.sops.yaml
   - ./helmrelease.yaml
-#configMapGenerator:
-#  - name: qbit-helm-values
-#    files:
-#      - values.yaml=./helm-values.yaml
+configMapGenerator:
+  - name: qbit-media-notifications
+    files:
+      - notify-complete.sh
 #configurations:
 #  - kustomizeconfig.yaml
 generatorOptions:

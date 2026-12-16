@@ -30,6 +30,8 @@ Start with one probe per minute for LAN services and Exportarr-backed API health
 
 ### 4B · Wire notifications from the existing media apps
 
+[Media notification setup](media-notifications/README.md) lists the shipped triggers, the VPN check, and the Apprise verification steps.
+
 Tautulli, qBittorrent with Gluetun, SABnzbd, Plex and the core *arr apps are already deployed. Use Gatus for persistent service and health conditions. Use the apps' event hooks for discrete events that need their job, queue or playback context. Assign one sender to a condition when a probe and an app event overlap. When a paired *arr health issue and recovery needs to drive Gatus status and the condition cannot be polled, map that webhook pair to authenticated status updates for a named Gatus external endpoint. Keep unrelated import and update events in the notification stream.
 
 | Source | Enable first | Optional after verification |

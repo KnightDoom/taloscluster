@@ -107,3 +107,11 @@ endpoints:
     alerts:
       - type: custom
         description: SABnzbd web service probe.
+
+  - <<: *media
+    name: qBittorrent VPN
+    url: http://qbit-vpn-health.media.svc.cluster.local:9999/
+    interval: 1m
+    alerts:
+      - type: custom
+        description: Gluetun cannot confirm VPN connectivity for qBittorrent.

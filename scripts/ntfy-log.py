@@ -20,7 +20,13 @@ DIRECTORY = REPO_ROOT / ".ntfy-notifications"
 CREDENTIAL = DIRECTORY / "credentials.sops.json"
 IDENTITY = REPO_ROOT / "age.key"
 CLUSTER_SECRETS = REPO_ROOT / "kubernetes/flux/vars/cluster-secrets.sops.yaml"
-TOPICS = ("kubernetes-alerts", "disk-alerts", "proxmox-alerts")
+TOPICS = (
+    "kubernetes-alerts",
+    "disk-alerts",
+    "proxmox-alerts",
+    "service-alerts",
+    "media-alerts",
+)
 LIMIT = 200
 
 log = logging.getLogger("talos-ntfy-log")

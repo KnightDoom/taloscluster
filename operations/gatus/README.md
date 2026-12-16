@@ -16,7 +16,7 @@ Gatus opens an incident after three failed probes and resolves it after two succ
    ntfy://PUBLISH_TOKEN@ntfy.observability.svc.cluster.local:8080/media-alerts?auth=token
    ```
 
-3. Subscribe to both topics on `https://ntfy.${SECRET_DOMAIN}`. To collect them on the control machine, grant the logger's reader read-only access to both and add the names to `TOPICS` in `.ntfy-notifications/subscribe.py`. Run `systemctl --user restart talos-ntfy-log.service` there and confirm it subscribes. [Notification subscriptions and history](../../docs/notifications.md)
+3. Subscribe to both topics on `https://ntfy.${SECRET_DOMAIN}`. To collect them on the control machine, grant the logger's reader read-only access to both and refresh `.ntfy-notifications/subscribe.py` using the repository subscriber. Run `systemctl --user restart talos-ntfy-log.service` there and confirm it subscribes. [Notification subscriptions and history](../../docs/notifications.md)
 
 ## Add or change LAN endpoints
 
