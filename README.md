@@ -173,7 +173,7 @@ Apprise publishes to ntfy. In-cluster senders use the Apprise Kubernetes service
 | `disk-alerts` | `disk-alerts` | Proxmox SMART alerts and OMV notifications, including SMART, after the host hooks are installed |
 | `proxmox-alerts` | `proxmox-alerts` | Backup successes and failures, replication failures, package updates, HA fencing, and forwarded system mail after the webhook is configured |
 | `service-alerts` | `service-alerts` | Gatus Down and Recovery notifications for external services |
-| `media-alerts` | `media-alerts` | Gatus Down and Recovery notifications for media service reachability and Exportarr-backed *arr health checks |
+| `media-alerts` | `media-alerts` | Gatus media and VPN health alerts plus selected app events |
 
 Use an untagged ntfy destination for each saved configuration. Keep the ntfy publishing credentials in Apprise. If you change a topic, update the destination in Apprise and the subscription in ntfy. The [host setup guide](operations/smart-alerts/README.md) covers hook installation, authentication, and testing.
 

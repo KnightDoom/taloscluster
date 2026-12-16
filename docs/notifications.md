@@ -7,13 +7,15 @@ Alerts go through Apprise to ntfy at `https://ntfy.${SECRET_DOMAIN}`. Topic name
 | `kubernetes-alerts` | Kubernetes, Longhorn, Talos disk alerts, Robusta and configured Healthchecks checks. |
 | `disk-alerts` | Proxmox SMART notifications and OMV mail-based notifications delivered to its sink. |
 | `proxmox-alerts` | General Proxmox notification events that match its webhook rule. |
+| `service-alerts` | Gatus service availability and recovery. |
+| `media-alerts` | Gatus media and VPN health, plus the configured media app events. |
 
 See the [README notification setup](../README.md#notifications) for senders and payloads, the [host-alert guide](../operations/smart-alerts/README.md) for primary and backup delivery, and the [monitoring plan](../operations/monitoring-plan.md) for staged services.
 
 ## Subscribe on a phone or other client
 
 1. In the ntfy client, add `https://ntfy.${SECRET_DOMAIN}` as a server. Use credentials for an account with read permission on the topics you want. Enter the server URL in the client before selecting each topic. [ntfy mobile clients](https://docs.ntfy.sh/subscribe/phone/)
-2. Subscribe to `kubernetes-alerts`, `disk-alerts`, and `proxmox-alerts`. Enable OS notifications for ntfy and verify that a clearly labeled test from Apprise appears on the correct topic. If using the independent Stage 5 path, also subscribe on its backup ntfy URL and test that route.
+2. Subscribe to the topics listed above. Enable OS notifications for ntfy and verify that a clearly labeled test from Apprise appears on the correct topic. If using the independent Stage 5 path, also subscribe on its backup ntfy URL and test that route.
 3. A subscriber uses read-only permission. Apprise uses its publishing credential. Keep the credentials separate. A 403 on the subscription endpoint means the server refused topic access. Check the server URL and the account's topic ACL. [ntfy access control](https://docs.ntfy.sh/config/#access-control)
 
 ### Provision a control-machine subscriber
@@ -22,7 +24,7 @@ Reuse an existing dedicated read-only account or create one. The example uses `o
 
 ```sh
 mise exec -- kubectl -n observability exec -it deploy/ntfy -- ntfy user add observability-reader
-for topic in kubernetes-alerts disk-alerts proxmox-alerts; do
+for topic in kubernetes-alerts disk-alerts proxmox-alerts service-alerts media-alerts; do
   mise exec -- kubectl -n observability exec deploy/ntfy -- \
     ntfy access observability-reader "$topic" read-only
 done
@@ -31,6 +33,8 @@ mise exec -- kubectl -n observability exec deploy/ntfy -- \
 ```
 
 ## Run the local history subscriber
+
+For an existing installation, grant read access to the new topics, refresh the local copy of `subscribe.py` from the repository, and restart `talos-ntfy-log.service`. The existing credential and history stay in the local log directory.
 
 Use a Linux control machine with an active systemd user manager and the checkout's private `age.key`. These commands use the [repository subscriber](../scripts/ntfy-log.py) to set up a per-topic history folder in a regular Git checkout.
 
@@ -47,7 +51,7 @@ install -m 0600 scripts/ntfy-log.py "$log_dir/subscribe.py"
 mise exec -- python "$log_dir/subscribe.py" --set-token
 ```
 
-Paste the read-only token at the hidden prompt. This writes `credentials.sops.json` encrypted to the local age identity. The service reads its decrypted value into memory. When replacing an existing service and credential, preserve its three `*.jsonl` files if you want to keep their history.
+Paste the read-only token at the hidden prompt. This writes `credentials.sops.json` encrypted to the local age identity. The service reads its decrypted value into memory. When replacing an existing service and credential, preserve its `*.jsonl` files if you want to keep their history.
 
 Create the user service once from that same shell. To move an existing installation, recreate the unit with the destination checkout path.
 

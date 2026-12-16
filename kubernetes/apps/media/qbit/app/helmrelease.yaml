@@ -108,8 +108,10 @@ spec:
                 value: "EV7BJfRzKsWu4eiKC3NDFgTl1lnG0jMthVK+YlCw8mA=="
               - name: WIREGUARD_ADDRESSES
                 value: "10.11.153.44/24"
+              - name: HEALTH_SERVER_ADDRESS
+                value: "0.0.0.0:9999"
               - name: FIREWALL_INPUT_PORTS
-                value: "10095,8000"
+                value: "10095,8000,9999"
               - name: FIREWALL_OUTBOUND_SUBNETS
                 value: "10.96.0.0/16,10.69.0.0/16"
               - name: TZ
@@ -219,6 +221,11 @@ spec:
         ports:
           gluetun:
             port: 8000
+      vpn-health:
+        controller: qbit
+        ports:
+          http:
+            port: 9999
     ingress:
       app:
         className: internal
@@ -263,3 +270,12 @@ spec:
         path: "/PlexLib"
         globalMounts:
           - path: /library
+      media-notifications:
+        type: configMap
+        name: qbit-media-notifications
+        defaultMode: 0555
+        advancedMounts:
+          qbit:
+            app:
+              - path: /media-notifications
+                readOnly: true
