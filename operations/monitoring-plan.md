@@ -44,6 +44,8 @@ Use the proposed `service-alerts` Apprise configuration and ntfy topic for exter
 
 ### 4C · Deploy Beszel for host metrics
 
+[Beszel setup](beszel/README.md) covers the hub, Proxmox and OMV agents, SMART access, thresholds, and Apprise delivery.
+
 Deploy the Beszel hub in the cluster and its agents on the Proxmox and OMV machines that can see the physical disks. Collect CPU, memory, receive and transmit rates, filesystem capacity, temperatures and SMART. Compare the metrics against the actual host and disk inventory, and show unknown values for disks whose controllers cannot expose SMART. Use Beszel's generic webhook for selected sustained resource alerts and send them to Apprise. Keep the existing SMART hooks as the primary source of SMART failure notifications on `disk-alerts`. Confirm the Longhorn volume name or get authorization for dynamic provisioning before adding persistent storage for the hub or Gatus. [Beszel SMART data](https://beszel.dev/guide/smart-data) · [Beszel generic webhook](https://beszel.dev/guide/notifications/generic)
 
 ### Rollout checks
