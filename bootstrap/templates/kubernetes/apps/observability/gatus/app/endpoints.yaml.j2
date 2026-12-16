@@ -27,62 +27,45 @@ endpoints:
     client: *client
     conditions: *http-ok
 
-  - &arr-web
-    name: Sonarr
+  - name: Prometheus
+    group: delivery
+    url: http://kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090/-/ready
+    interval: 1m
+    client: *client
+    conditions: *http-ok
+
+#% for app in ["sonarr", "radarr", "prowlarr"] %#
+  - name: #{ app | capitalize }#
     group: media
-    url: http://sonarr.media.svc.cluster.local/ping
+    url: http://#{ app }#.media.svc.cluster.local/#{ app }#/ping
     interval: 30s
     client: *client
-    conditions: &http-login
-      - "[STATUS] == any(200, 302, 303, 307, 308)"
-    alerts:
-      - type: custom
-        enabled: $GATUS_ARR_REACHABILITY_ALERTS
-        description: Sonarr web service probe.
+    conditions: *http-ok
 
-  - <<: *arr-web
-    name: Radarr
-    url: http://radarr.media.svc.cluster.local/ping
-    alerts:
-      - type: custom
-        enabled: $GATUS_ARR_REACHABILITY_ALERTS
-        description: Radarr web service probe.
-
-  - <<: *arr-web
-    name: Prowlarr
-    url: http://prowlarr.media.svc.cluster.local/ping
-    alerts:
-      - type: custom
-        enabled: $GATUS_ARR_REACHABILITY_ALERTS
-        description: Prowlarr web service probe.
-
-  - &arr-api
-    name: Sonarr API health
+  - name: #{ app | capitalize }# API health
     group: media
-    enabled: $GATUS_ARR_HEALTH_CHECKS
-    url: http://127.0.0.1:8081/sonarr
-    interval: 30s
+    url: http://kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090/api/v1/query
+    method: POST
+    headers:
+      Content-Type: application/x-www-form-urlencoded
+    # Return the highest error value, or zero if there are no errors, only when
+    # the exporter is scraping successfully and has both status and health data.
+#% set labels = 'namespace="media",endpoint="exportarr",job="' ~ app ~ '"' %#
+    body: >-
+      query=(max(#{ app }#_system_health_issues{#{ labels }#,type=~"(?i)error"}) or vector(0))
+      and (min(up{#{ labels }#}) == 1)
+      and (min(#{ app }#_system_status{#{ labels }#}) == 1)
+      and count(#{ app }#_system_health_issues{#{ labels }#})
+    interval: 1m
     client: *client
     conditions:
       - "[STATUS] == 200"
-      - "[BODY].errors == 0"
+      - "[BODY].status == success"
+      - "[BODY].data.result[0].value[1] == 0"
     alerts:
       - type: custom
-        description: Sonarr API is unavailable or reports an application health error.
-
-  - <<: *arr-api
-    name: Radarr API health
-    url: http://127.0.0.1:8081/radarr
-    alerts:
-      - type: custom
-        description: Radarr API is unavailable or reports an application health error.
-
-  - <<: *arr-api
-    name: Prowlarr API health
-    url: http://127.0.0.1:8081/prowlarr
-    alerts:
-      - type: custom
-        description: Prowlarr API is unavailable or reports an application health error.
+        description: #{ app | capitalize }# reports an application health error or its Exportarr health data is unavailable.
+#% endfor %#
 
   - &media
     name: Bazarr
@@ -105,7 +88,8 @@ endpoints:
   - <<: *media
     name: Tautulli
     url: http://tautuli.media.svc.cluster.local:8181/status
-    conditions: *http-login
+    conditions:
+      - "[STATUS] == any(200, 302, 303, 307, 308)"
     alerts:
       - type: custom
         description: Tautulli service probe.
