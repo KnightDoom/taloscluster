@@ -9,6 +9,8 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
+  dependsOn:
+    - name: exportarr
   path: ./kubernetes/apps/media/sonarr/app
   prune: false
   sourceRef:

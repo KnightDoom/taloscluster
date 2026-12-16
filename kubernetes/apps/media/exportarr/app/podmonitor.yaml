@@ -1,0 +1,25 @@
+---
+# yaml-language-server: $schema=https://kube-schemas.pages.dev/monitoring.coreos.com/podmonitor_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: exportarr
+  labels:
+    release: kube-prometheus-stack
+spec:
+  jobLabel: app.kubernetes.io/instance
+  selector:
+    matchExpressions:
+      - key: app.kubernetes.io/instance
+        operator: In
+        values:
+          - sonarr
+          - radarr
+          - prowlarr
+          - bazarr
+          - sabnzbd
+  podMetricsEndpoints:
+    - port: exportarr
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 20s

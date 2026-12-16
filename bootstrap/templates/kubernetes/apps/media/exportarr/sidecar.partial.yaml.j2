@@ -1,0 +1,38 @@
+#% set apps = {"sonarr": 80, "radarr": 80, "prowlarr": 80, "bazarr": 6767, "sabnzbd": 80} %#
+#% macro container(app) %#
+exportarr:
+  image:
+    repository: ghcr.io/onedr0p/exportarr
+    tag: v2.3.0@sha256:af535d94061cf97a52e1661945ffba78c03f9443eae7c0da1a80a5a4be56b520
+  args:
+    - #{ app }#
+  env:
+    PORT: &exportarrPort #{ 7879 if app == "bazarr" else 9707 }#
+    URL: http://127.0.0.1:#{ apps[app] }#
+    API_KEY:
+      valueFrom:
+        secretKeyRef:
+          name: exportarr-#{ app }#
+          key: API_KEY
+  ports:
+    - name: exportarr
+      containerPort: *exportarrPort
+  probes:
+    liveness:
+      enabled: true
+      custom: true
+      spec:
+        httpGet:
+          path: /healthz
+          port: exportarr
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities: { drop: ["ALL"] }
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 256Mi
+#% endmacro %#

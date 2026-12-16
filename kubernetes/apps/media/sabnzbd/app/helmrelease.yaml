@@ -76,6 +76,41 @@ spec:
                 memory: 200Mi
               limits:
                 memory: 12Gi
+          exportarr:
+            image:
+              repository: ghcr.io/onedr0p/exportarr
+              tag: v2.3.0@sha256:af535d94061cf97a52e1661945ffba78c03f9443eae7c0da1a80a5a4be56b520
+            args:
+              - sabnzbd
+            env:
+              PORT: &exportarrPort 9707
+              URL: http://127.0.0.1:80
+              API_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: exportarr-sabnzbd
+                    key: API_KEY
+            ports:
+              - name: exportarr
+                containerPort: *exportarrPort
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: exportarr
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 256Mi
     defaultPodOptions:
       securityContext:
         runAsNonRoot: true
@@ -103,12 +138,22 @@ spec:
     persistence:
       config:
         existingClaim: sabnab-configs
+        advancedMounts:
+          sabnzbd:
+            app:
+              - path: /config
       tmp:
         type: emptyDir
+        advancedMounts:
+          sabnzbd:
+            app:
+              - path: /tmp
       incomplete:
         type: emptyDir
-        globalMounts:
-          - path: /downloads
+        advancedMounts:
+          sabnzbd:
+            app:
+              - path: /downloads
       # scripts:
         # type: configMap
         # name: sabnzbd-scripts
@@ -119,5 +164,7 @@ spec:
         type: nfs
         server: "192.168.86.9"
         path: "/PlexLib"
-        globalMounts:
-          - path: /library
+        advancedMounts:
+          sabnzbd:
+            app:
+              - path: /library

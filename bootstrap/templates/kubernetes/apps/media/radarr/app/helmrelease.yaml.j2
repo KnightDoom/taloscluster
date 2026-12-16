@@ -1,3 +1,4 @@
+#% from "kubernetes/apps/media/exportarr/sidecar.partial.yaml.j2" import container as exportarr_container %#
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
 apiVersion: helm.toolkit.fluxcd.io/v2
@@ -77,6 +78,7 @@ spec:
                 memory: 200Mi
               limits:
                 memory: 4Gi
+#{ exportarr_container("radarr") | trim | indent(10, true) }#
     defaultPodOptions:
       securityContext:
         runAsNonRoot: true
@@ -104,6 +106,10 @@ spec:
     persistence:
       config:
         existingClaim: radarr
+        advancedMounts:
+          radarr:
+            app:
+              - path: /config
       # scripts:
         # type: configMap
         # name: radarr-configmap
@@ -114,9 +120,15 @@ spec:
             # readOnly: true
       tmp:
         type: emptyDir
+        advancedMounts:
+          radarr:
+            app:
+              - path: /tmp
       media:
         type: nfs
         server: "#{ bootstrap_plex.nfs_server_ip }#"
         path: "#{ bootstrap_plex.export_path }#"
-        globalMounts:
-          - path: /library
+        advancedMounts:
+          radarr:
+            app:
+              - path: /library

@@ -1,0 +1,35 @@
+#% from "kubernetes/apps/media/exportarr/sidecar.partial.yaml.j2" import apps %#
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app exportarr
+  namespace: flux-system
+spec:
+  targetNamespace: media
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  dependsOn:
+    - name: external-secrets
+    - name: external-secrets-bitwarden
+    - name: prometheus-operator-crds
+  path: ./kubernetes/apps/media/exportarr/app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: home-kubernetes
+  healthChecks:
+#% for app in apps %#
+    - apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      name: exportarr-#{ app }#
+      namespace: media
+#% endfor %#
+  healthCheckExprs:
+    - apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      current: has(status.conditions) && status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')
+  interval: 30m
+  retryInterval: 1m
+  timeout: 5m

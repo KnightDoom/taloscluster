@@ -8,7 +8,7 @@ spec:
   chart:
     spec:
       chart: app-template
-     # version: 4.1.1
+      version: 5.4.0
       sourceRef:
         kind: HelmRepository
         name: bjw-s
@@ -20,34 +20,19 @@ spec:
     cleanupOnFail: true
     remediation:
       retries: 3
-#  valuesFrom:
-#   - kind: ConfigMap
-#     name: bazarr-helm-values
   values:
-     #enter values here for global overrides
     controllers:
       bazarr:
         annotations:
           reloader.stakater.com/auto: "true"
-        # initContainers:
-          # init-db:
-            # image:
-              # repository: ghcr.io/onedr0p/postgres-init
-              # tag: 16
-            # envFrom: &envFrom
-              # - secretRef:
-                  # name: radarr-secret
         containers:
           app:
             image:
               repository: ghcr.io/home-operations/bazarr
               tag: 1.6.2@sha256:6c40dfa683f767d28d1dc502837ed0a5a57682a84231f03e704e2b3f61b25a46
             env:
-              # RADARR__APP__INSTANCENAME: Radarr
-              # RADARR__APP__THEME: dark
-              portNum: &port 6767
+              BAZARR__PORT: &port 6767
               TZ: America/New_York
-            # envFrom: *envFrom
             probes:
               liveness: &probes
                 enabled: true
@@ -74,37 +59,38 @@ spec:
           exportarr:
             image:
               repository: ghcr.io/onedr0p/exportarr
-              tag: v2.3@sha256:af535d94061cf97a52e1661945ffba78c03f9443eae7c0da1a80a5a4be56b520
+              tag: v2.3.0@sha256:af535d94061cf97a52e1661945ffba78c03f9443eae7c0da1a80a5a4be56b520
             args:
               - bazarr
             env:
-              INTERFACE: 0.0.0.0
-              PORT: 7879
-              URL: 'http://bazarr:6767'
-              APIKEY: "newsn7zz12j67l4cwovjt6cyq6raqzmz"
+              PORT: &exportarrPort 7879
+              URL: http://127.0.0.1:6767
+              API_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: exportarr-bazarr
+                    key: API_KEY
+            ports:
+              - name: exportarr
+                containerPort: *exportarrPort
             probes:
-              liveness: &probes
+              liveness:
                 enabled: true
                 custom: true
                 spec:
                   httpGet:
                     path: /healthz
-                    port: 7879
-                  initialDelaySeconds: 15
-                  periodSeconds: 10
-                  timeoutSeconds: 1
-                  failureThreshold: 3
-              readiness: *probes
+                    port: exportarr
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
               capabilities: { drop: ["ALL"] }
             resources:
               requests:
-                cpu: 100m
-                memory: 10Mi
+                cpu: 10m
+                memory: 32Mi
               limits:
-                memory: 4Gi
+                memory: 256Mi
     defaultPodOptions:
       securityContext:
         runAsNonRoot: true
@@ -123,12 +109,10 @@ spec:
         controller: bazarr
         ports:
           metrics:
-            port: 7879
+            port: *exportarrPort
     ingress:
       app:
         className: internal
-        #annotations:
-        # - nginx.ingress.kubernetes.io/app-root: /bazarr
         hosts:
           - host: "{{ .Release.Name }}.${SECRET_DOMAIN}"
             paths:
@@ -139,24 +123,21 @@ spec:
     persistence:
       config:
         existingClaim: bazarr
-        globalMounts:
-          - path: /config
-      # scripts:
-        # type: configMap
-        # name: radarr-configmap
-        # defaultMode: 0775
-        # globalMounts:
-          # - path: /scripts/pushover-notifier.sh
-            # subPath: pushover-notifier.sh
-            # readOnly: true
+        advancedMounts:
+          bazarr:
+            app:
+              - path: /config
       tmp:
         type: emptyDir
-        globalMounts:
-          - path: /tmp
+        advancedMounts:
+          bazarr:
+            app:
+              - path: /tmp
       media:
         type: nfs
         server: "192.168.86.9"
         path: "/PlexLib"
-        globalMounts:
-          - path: /library
-
+        advancedMounts:
+          bazarr:
+            app:
+              - path: /library
