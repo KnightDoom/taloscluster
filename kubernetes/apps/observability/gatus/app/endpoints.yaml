@@ -27,6 +27,16 @@ endpoints:
     client: *client
     conditions: *http-ok
 
+  - name: Beszel hub
+    group: service
+    url: http://beszel.observability.svc.cluster.local:8090/api/health
+    interval: 1m
+    client: *client
+    conditions: *http-ok
+    alerts:
+      - type: custom
+        description: Beszel hub is unavailable for host telemetry and notifications.
+
   - name: Prometheus
     group: delivery
     url: http://kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090/-/ready
