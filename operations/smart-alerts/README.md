@@ -4,10 +4,12 @@ Copy [smart-alerts.sh](smart-alerts.sh) to each host and run the commands from t
 
 ## Set up Apprise once
 
-Open `https://apprise.knightd.win` and create or reuse the saved configuration named `disk-alerts`. Give it an untagged ntfy destination and subscribe to that topic in ntfy. Keep the ntfy publishing credential in Apprise. The installer prefills the URL below in each host's local curl config. Use a different HTTPS URL if your Apprise instance or saved configuration has a different name. [Apprise saved configurations](https://github.com/caronc/apprise-api#persistent-stateful-storage-solution)
+Set `SECRET_DOMAIN` to your cluster domain in your shell before a first installation. Use that domain in place of the placeholder when entering URLs in a browser or configuration file.
+
+Open `https://apprise.${SECRET_DOMAIN}` and create or reuse the saved configuration named `disk-alerts`. Give it an untagged ntfy destination and subscribe to that topic in ntfy. Keep the ntfy publishing credential in Apprise. The installer prefills the URL below in each host's local curl config. Use a different HTTPS URL if your Apprise instance or saved configuration has a different name. [Apprise saved configurations](https://github.com/caronc/apprise-api#persistent-stateful-storage-solution)
 
 ```text
-url = "https://apprise.knightd.win/notify/disk-alerts"
+url = "https://apprise.${SECRET_DOMAIN}/notify/disk-alerts"
 ```
 
 Add any authentication the Apprise endpoint requires to the host's curl config. For example, curl accepts `user = "USERNAME:PASSWORD"` for HTTP Basic authentication. Keep real credentials in the protected host file.
@@ -31,7 +33,7 @@ Add any authentication the Apprise endpoint requires to the host's curl config. 
 2. Install the hook and review its configuration. The installer places `50apprise` in `/usr/share/openmediavault/notification/sink.d/`. A new config is owned by `root:openmediavault-notify` with mode `0640`.
 
    ```sh
-   sudo sh ./smart-alerts.sh omv
+   sudo env SECRET_DOMAIN="$SECRET_DOMAIN" sh ./smart-alerts.sh omv
    sudoedit /etc/openmediavault/apprise.curl
    ```
 
@@ -62,7 +64,7 @@ For OMV notifications on a second ntfy server, [add that destination to Apprise'
 2. Install the hook and review its configuration. The installer places `50-apprise-smart` in `/etc/smartmontools/run.d/`. A new config is owned by `root:root` with mode `0600`.
 
    ```sh
-   sudo sh ./smart-alerts.sh proxmox
+   sudo env SECRET_DOMAIN="$SECRET_DOMAIN" sh ./smart-alerts.sh proxmox
    sudoedit /etc/smartmontools/apprise.curl
    ```
 
@@ -86,7 +88,7 @@ For OMV notifications on a second ntfy server, [add that destination to Apprise'
    mise exec -- kubectl -n observability exec deployment/ntfy -- ntfy access subscriber-user proxmox-alerts read-only
    ```
 
-   In Apprise, create a saved configuration named `proxmox-alerts` and save an untagged ntfy destination. Replace `PUBLISH_TOKEN` below with the ntfy token for the publishing account. Subscribe to `proxmox-alerts` on `https://ntfy.knightd.win`. [Apprise ntfy URL syntax](https://github.com/caronc/apprise/wiki/Notify_ntfy)
+   In Apprise, create a saved configuration named `proxmox-alerts` and save an untagged ntfy destination. Replace `PUBLISH_TOKEN` below with the ntfy token for the publishing account. Subscribe to `proxmox-alerts` on `https://ntfy.${SECRET_DOMAIN}`. [Apprise ntfy URL syntax](https://github.com/caronc/apprise/wiki/Notify_ntfy)
 
    ```text
    ntfy://PUBLISH_TOKEN@ntfy.observability.svc.cluster.local:8080/proxmox-alerts?auth=token
@@ -99,7 +101,7 @@ For OMV notifications on a second ntfy server, [add that destination to Apprise'
    | Endpoint name | `apprise-proxmox` |
    | Enable | On |
    | Method | `POST` |
-   | URL | `https://apprise.knightd.win/notify/proxmox-alerts` |
+   | URL | `https://apprise.${SECRET_DOMAIN}/notify/proxmox-alerts` |
    | Headers | `Content-Type` = `application/json` |
    | Secrets | Leave empty unless the Apprise endpoint requires authentication |
 
@@ -208,7 +210,7 @@ Run the backup services, their storage, and their HTTPS proxy on a host independ
 
    Create `apprise.env` with mode `0600` and set `APPRISE_PASSWORD` there to a generated administrator password. Run `docker compose up -d` and point your HTTPS reverse proxy for `apprise-backup.example.net` to `http://127.0.0.1:18000`.
 
-2. Sign in to the backup Apprise instance and create the saved keys `disk-alerts` and `proxmox-alerts`. Give each key one untagged backup ntfy destination using the URLs above. For Apprise-only redundancy, the backup can publish to the existing ntfy server by using `ntfy.knightd.win` in those URLs and a token from that server. Create a separate login for each key with Apprise access mode **user** so the untagged destinations work with the same payload. Store those credentials in the host curl files or Proxmox webhook secrets.
+2. Sign in to the backup Apprise instance and create the saved keys `disk-alerts` and `proxmox-alerts`. Give each key one untagged backup ntfy destination using the URLs above. For Apprise-only redundancy, the backup can publish to the existing ntfy server by using `ntfy.${SECRET_DOMAIN}` in those URLs and a token from that server. Create a separate login for each key with Apprise access mode **user** so the untagged destinations work with the same payload. Store those credentials in the host curl files or Proxmox webhook secrets.
 
 3. Send a test from each key in the backup Apprise UI and confirm it arrives at the matching topic on the configured ntfy server.
 

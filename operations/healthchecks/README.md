@@ -23,7 +23,7 @@ The Healthchecks deployment mounts the static `healthchecks-data` claim, backed 
 
 ## Enable the Healthchecks pilot
 
-1. Once the `healthchecks` HelmRelease is ready, create a local administrator if needed. Supply an email and password, then sign in at `https://healthchecks.knightd.win` from the internal network.
+1. Once the `healthchecks` HelmRelease is ready, create a local administrator if needed. Supply an email and password, then sign in at `https://healthchecks.${SECRET_DOMAIN}` from the internal network.
 
    ```sh
    mise exec -- kubectl -n observability exec -it deploy/healthchecks -c app -- ./manage.py createsuperuser

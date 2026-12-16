@@ -1,6 +1,6 @@
 # Notification subscriptions and local history
 
-Alerts go through Apprise to ntfy at `https://ntfy.knightd.win`. Topic names match the saved Apprise configurations.
+Alerts go through Apprise to ntfy at `https://ntfy.${SECRET_DOMAIN}`. Topic names match the saved Apprise configurations. Use your cluster domain for `${SECRET_DOMAIN}` in the examples.
 
 | Topic | Sources |
 | --- | --- |
@@ -12,7 +12,7 @@ See the [README notification setup](../README.md#notifications) for senders and 
 
 ## Subscribe on a phone or other client
 
-1. In the ntfy client, add `https://ntfy.knightd.win` as a server. Use credentials for an account with read permission on the topics you want. Enter the server URL in the client before selecting each topic. [ntfy mobile clients](https://docs.ntfy.sh/subscribe/phone/)
+1. In the ntfy client, add `https://ntfy.${SECRET_DOMAIN}` as a server. Use credentials for an account with read permission on the topics you want. Enter the server URL in the client before selecting each topic. [ntfy mobile clients](https://docs.ntfy.sh/subscribe/phone/)
 2. Subscribe to `kubernetes-alerts`, `disk-alerts`, and `proxmox-alerts`. Enable OS notifications for ntfy and verify that a clearly labeled test from Apprise appears on the correct topic. If using the independent Stage 5 path, also subscribe on its backup ntfy URL and test that route.
 3. A subscriber uses read-only permission. Apprise uses its publishing credential. Keep the credentials separate. A 403 on the subscription endpoint means the server refused topic access. Check the server URL and the account's topic ACL. [ntfy access control](https://docs.ntfy.sh/config/#access-control)
 
@@ -93,7 +93,7 @@ Send a clearly labeled test through the appropriate Apprise saved configuration.
 curl --fail --silent --show-error \
   --data-urlencode 'title=Observability setup test' \
   --data-urlencode 'body=Verify receipt on the Kubernetes alerts topic.' \
-  https://apprise.knightd.win/notify/kubernetes-alerts
+  "https://apprise.${SECRET_DOMAIN}/notify/kubernetes-alerts"
 ```
 
 Confirm the same title and timestamp in a subscriber's client and the expected local JSONL. Use OMV **Test** or the Proxmox webhook **Test** to prove the sender path as well. To rotate the control-machine token, rerun `subscribe.py --set-token` as above, restart the user service, and verify subscription before revoking the old token.

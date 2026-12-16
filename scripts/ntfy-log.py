@@ -19,7 +19,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 DIRECTORY = REPO_ROOT / ".ntfy-notifications"
 CREDENTIAL = DIRECTORY / "credentials.sops.json"
 IDENTITY = REPO_ROOT / "age.key"
-SERVER = "https://ntfy.knightd.win"
+CLUSTER_SECRETS = REPO_ROOT / "kubernetes/flux/vars/cluster-secrets.sops.yaml"
 TOPICS = ("kubernetes-alerts", "disk-alerts", "proxmox-alerts")
 LIMIT = 200
 
@@ -72,6 +72,18 @@ def load_token():
     return json.loads(decrypted.stdout)["token"]
 
 
+def load_server():
+    decrypted = subprocess.run(
+        ["sops", "--decrypt", "--extract", '["stringData"]["SECRET_DOMAIN"]', str(CLUSTER_SECRETS)],
+        env={**os.environ, "SOPS_AGE_KEY_FILE": str(IDENTITY)},
+        capture_output=True, text=True,
+    )
+    domain = decrypted.stdout.strip()
+    if decrypted.returncode or not domain:
+        raise SystemExit("SOPS could not read SECRET_DOMAIN from the cluster Secret.")
+    return f"https://ntfy.{domain}"
+
+
 def record(event, topic, history):
     if event.get("event") != "message" or event.get("topic") != topic:
         return history
@@ -92,7 +104,7 @@ def record(event, topic, history):
     return sorted([*history, row], key=lambda item: item["time"])[-LIMIT:]
 
 
-def subscribe(topic, token):
+def subscribe(topic, token, server):
     path = DIRECTORY / f"{topic}.jsonl"
     path.touch(mode=0o600, exist_ok=True)
     with path.open(encoding="utf-8") as saved:
@@ -102,7 +114,7 @@ def subscribe(topic, token):
         # Small overlap covers alerts that share the timestamp at a reconnect.
         since = history[-1]["time"] - 1 if history else "all"
         request = Request(
-            f"{SERVER}/{topic}/json?{urlencode({'since': since})}",
+            f"{server}/{topic}/json?{urlencode({'since': since})}",
             headers={"Authorization": f"Bearer {token}"},
         )
         try:
@@ -139,7 +151,8 @@ def main():
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     token = load_token()
-    subscribers = [Thread(target=subscribe, args=(topic, token)) for topic in TOPICS]
+    server = load_server()
+    subscribers = [Thread(target=subscribe, args=(topic, token, server)) for topic in TOPICS]
     for subscriber in subscribers:
         subscriber.start()
     for subscriber in subscribers:

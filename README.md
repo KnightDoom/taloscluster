@@ -165,7 +165,7 @@ mise exec -- task talos:upgrade-k8s
 
 ## Notifications
 
-Apprise publishes to ntfy. In-cluster senders use the Apprise Kubernetes service. Hosts outside the cluster post to `https://apprise.knightd.win/notify/<key>`. In the ntfy app, set the server to `https://ntfy.knightd.win` and subscribe to the topic with an account that has read access.
+Apprise publishes to ntfy. In-cluster senders use the Apprise Kubernetes service. Hosts outside the cluster post to `https://apprise.${SECRET_DOMAIN}/notify/<key>`. In the ntfy app, set the server to `https://ntfy.${SECRET_DOMAIN}` and subscribe to the topic with an account that has read access.
 
 | Apprise saved configuration | ntfy topic | Notifications |
 | --- | --- | --- |
@@ -201,7 +201,7 @@ The [Talos disk and Healthchecks guide](operations/healthchecks/README.md) lists
    ntfy://PUBLISH_TOKEN@ntfy.observability.svc.cluster.local:8080/proxmox-alerts?auth=token
    ```
 
-2. In **Datacenter → Notifications → Notification Targets**, choose **Add → Webhook**. Set the name to `apprise-proxmox`, enable it, select `POST`, and set the URL to `https://apprise.knightd.win/notify/proxmox-alerts`. Add the header `Content-Type` with value `application/json`. Paste this into **Body**. If your endpoint requires credentials, see the [webhook authentication instructions](operations/smart-alerts/README.md#forward-all-proxmox-notification-events). [Proxmox webhook targets](https://github.com/proxmox/pve-docs/blob/master/notifications.adoc#webhook)
+2. In **Datacenter → Notifications → Notification Targets**, choose **Add → Webhook**. Set the name to `apprise-proxmox`, enable it, select `POST`, and set the URL to `https://apprise.${SECRET_DOMAIN}/notify/proxmox-alerts`. Add the header `Content-Type` with value `application/json`. Paste this into **Body**. If your endpoint requires credentials, see the [webhook authentication instructions](operations/smart-alerts/README.md#forward-all-proxmox-notification-events). [Proxmox webhook targets](https://github.com/proxmox/pve-docs/blob/master/notifications.adoc#webhook)
 
    ```handlebars
    {

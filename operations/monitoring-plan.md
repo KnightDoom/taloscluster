@@ -13,7 +13,7 @@
 
 ### 4A · Deploy Gatus with Flux
 
-Deploy Gatus in `observability` with a private HTTPS ingress at the proposed `gatus.knightd.win`. Store endpoints and alert thresholds in Git, and supply app API credentials through Kubernetes Secrets. Use the existing in-cluster service DNS for media apps and verify that the Gatus pod can reach the LAN addresses for external services. Gatus can publish incidents and recoveries to Apprise with a custom HTTP provider. It can also accept explicit health results from a sender that implements its external-endpoint API. [Self-hosted Gatus](https://github.com/TwiN/gatus#configuration) · [Custom alerts](https://github.com/TwiN/gatus#configuring-custom-alerts) · [External endpoints](https://github.com/TwiN/gatus#external-endpoints)
+Deploy Gatus in `observability` with a private HTTPS ingress at the proposed `gatus.${SECRET_DOMAIN}`. Store endpoints and alert thresholds in Git, and supply app API credentials through Kubernetes Secrets. Use the existing in-cluster service DNS for media apps and verify that the Gatus pod can reach the LAN addresses for external services. Gatus can publish incidents and recoveries to Apprise with a custom HTTP provider. It can also accept explicit health results from a sender that implements its external-endpoint API. [Self-hosted Gatus](https://github.com/TwiN/gatus#configuration) · [Custom alerts](https://github.com/TwiN/gatus#configuring-custom-alerts) · [External endpoints](https://github.com/TwiN/gatus#external-endpoints)
 
 | Targets | Check |
 | --- | --- |
@@ -53,7 +53,7 @@ Deploy the Beszel hub in the cluster and its agents on the Proxmox and OMV machi
 
 ## Stage 6 · Homepage
 
-Deploy Homepage through Flux with an internal HTTPS ingress at the proposed `homepage.knightd.win`, protected by Authentik. Store the dashboard configuration in Git. Use a read-only Kubernetes service account restricted to discovery and metrics. Store API credentials in Secrets and keep them out of ingress annotations. [Homepage installation](https://gethomepage.dev/installation/) · [Kubernetes discovery](https://gethomepage.dev/configs/kubernetes/)
+Deploy Homepage through Flux with an internal HTTPS ingress at the proposed `homepage.${SECRET_DOMAIN}`, protected by Authentik. Store the dashboard configuration in Git. Use a read-only Kubernetes service account restricted to discovery and metrics. Store API credentials in Secrets and keep them out of ingress annotations. [Homepage installation](https://gethomepage.dev/installation/) · [Kubernetes discovery](https://gethomepage.dev/configs/kubernetes/)
 
 | Dashboard section | What to show | Data source |
 | --- | --- | --- |
