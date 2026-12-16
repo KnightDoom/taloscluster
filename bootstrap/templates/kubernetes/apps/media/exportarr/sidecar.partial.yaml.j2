@@ -1,4 +1,10 @@
-#% set apps = {"sonarr": 80, "radarr": 80, "prowlarr": 80, "bazarr": 6767, "sabnzbd": 80} %#
+#% set apps = {
+  "sonarr": "http://127.0.0.1:80/sonarr",
+  "radarr": "http://127.0.0.1:80/radarr",
+  "prowlarr": "http://127.0.0.1:80/prowlarr",
+  "bazarr": "http://127.0.0.1:6767",
+  "sabnzbd": "http://127.0.0.1:80",
+} %#
 #% macro container(app) %#
 exportarr:
   image:
@@ -8,7 +14,7 @@ exportarr:
     - #{ app }#
   env:
     PORT: &exportarrPort #{ 7879 if app == "bazarr" else 9707 }#
-    URL: http://127.0.0.1:#{ apps[app] }#
+    URL: #{ apps[app] }#
     API_KEY:
       valueFrom:
         secretKeyRef:

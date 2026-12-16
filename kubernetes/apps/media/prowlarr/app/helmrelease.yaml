@@ -82,7 +82,7 @@ spec:
               - prowlarr
             env:
               PORT: &exportarrPort 9707
-              URL: http://127.0.0.1:80
+              URL: http://127.0.0.1:80/prowlarr
               API_KEY:
                 valueFrom:
                   secretKeyRef:
