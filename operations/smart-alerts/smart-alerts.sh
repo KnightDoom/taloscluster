@@ -60,7 +60,10 @@ install_hook() {
     if [ -e "$config" ] || [ -L "$config" ]; then
         printf 'Kept existing configuration at %s.\n' "$config"
     else
-        printf '%s\n' 'url = "https://apprise.knightd.win/notify/disk-alerts"' |
+        case "${SECRET_DOMAIN:-}" in
+            ''|*[!a-zA-Z0-9.-]*) fail "Set SECRET_DOMAIN to your cluster domain for a new configuration." ;;
+        esac
+        printf 'url = "https://apprise.%s/notify/disk-alerts"\n' "$SECRET_DOMAIN" |
             install -o root -g "$config_group" -m "$config_mode" /dev/stdin "$config"
         printf 'Created %s. Add any Apprise authentication before testing.\n' "$config"
     fi

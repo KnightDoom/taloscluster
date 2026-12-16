@@ -8,6 +8,6 @@ spec:
     - dnsName: "external.${SECRET_DOMAIN}"
       recordType: CNAME
       targets: &tunnel ["${SECRET_CLOUDFLARE_TUNNEL_ID}.cfargotunnel.com"]
-    - dnsName: "wg-tunnel.${SECRET_DOMAIN}"
+    - dnsName: "wgt.${SECRET_DOMAIN}"
       recordType: CNAME
       targets: *tunnel

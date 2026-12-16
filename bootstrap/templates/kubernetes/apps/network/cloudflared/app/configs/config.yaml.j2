@@ -3,7 +3,7 @@ originRequest:
   originServerName: "external.${SECRET_DOMAIN}"
 
 ingress:
-  - hostname: "wg-tunnel.${SECRET_DOMAIN}"
+  - hostname: "wgt.${SECRET_DOMAIN}"
     #% set access = wstunnel_access | default({}, true) %#
     #% if (access.team | default('')) and (access.audience | default('')) %#
     service: http://wstunnel.network.svc.cluster.local:8080
