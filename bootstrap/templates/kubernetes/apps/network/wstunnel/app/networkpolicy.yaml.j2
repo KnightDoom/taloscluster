@@ -1,0 +1,24 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: wstunnel
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: wstunnel
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: cloudflared
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+  egress:
+    - toCIDR:
+        - "${WSTUNNEL_BACKEND_IP}/32"
+      toPorts:
+        - ports:
+            - port: "51823"
+              protocol: UDP
