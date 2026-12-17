@@ -1,0 +1,65 @@
+#% set backends = [
+  ('pve1', 8006, 'https'),
+  ('pve2', 8006, 'https'),
+  ('pve3', 8006, 'https'),
+  ('pve4', 8006, 'https'),
+  ('dellomv', 80, 'http'),
+  ('omvbak', 80, 'http'),
+] %#
+#% set addresses = bootstrap_external_endpoints | default({}) %#
+#% for name, port, scheme in backends if name in addresses %#
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: #{ name }#-endpoint
+  labels:
+    kubernetes.io/service-name: #{ name }#-endpoint
+    endpointslice.kubernetes.io/managed-by: fluxcd.io
+addressType: IPv4
+endpoints:
+  - addresses:
+      - "${EXT_ENDPOINT_#{ name | upper }#_IP}"
+    conditions:
+      ready: true
+ports:
+  - name: #{ scheme }#
+    port: #{ port }#
+    protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: #{ name }#-endpoint
+spec:
+  ports:
+    - name: #{ scheme }#
+      port: #{ port }#
+      targetPort: #{ port }#
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: #{ name }#-ingress
+#% if scheme == 'https' %#
+  annotations:
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
+#% endif %#
+spec:
+  ingressClassName: internal
+  tls:
+    - hosts:
+        - "#{ name }#.${SECRET_DOMAIN}"
+  rules:
+    - host: "#{ name }#.${SECRET_DOMAIN}"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: #{ name }#-endpoint
+                port:
+                  name: #{ scheme }#
+#% endfor %#

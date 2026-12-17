@@ -103,6 +103,15 @@ bootstrap_plex:
   export_path: /export/media
   load_balancer_ip: 192.168.86.236
 
+# Replace these example addresses with the LAN addresses for the internal management ingresses.
+bootstrap_external_endpoints:
+  pve1: 192.0.2.15
+  pve2: 192.0.2.16
+  pve3: 192.0.2.17
+  pve4: 192.0.2.18
+  dellomv: 192.0.2.9
+  omvbak: 192.0.2.80
+
 # Apprise attachment fetch sources. Use '*' for public URLs, or list URL patterns separated by spaces.
 # Use an empty string to accept uploads only. Private addresses are blocked for URL fetches.
 bootstrap_apprise_attachment_allow_url: '*'

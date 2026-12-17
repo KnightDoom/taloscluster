@@ -1,0 +1,308 @@
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: pve1-endpoint
+  labels:
+    kubernetes.io/service-name: pve1-endpoint
+    endpointslice.kubernetes.io/managed-by: fluxcd.io
+addressType: IPv4
+endpoints:
+  - addresses:
+      - "${EXT_ENDPOINT_PVE1_IP}"
+    conditions:
+      ready: true
+ports:
+  - name: https
+    port: 8006
+    protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pve1-endpoint
+spec:
+  ports:
+    - name: https
+      port: 8006
+      targetPort: 8006
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: pve1-ingress
+  annotations:
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
+spec:
+  ingressClassName: internal
+  tls:
+    - hosts:
+        - "pve1.${SECRET_DOMAIN}"
+  rules:
+    - host: "pve1.${SECRET_DOMAIN}"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: pve1-endpoint
+                port:
+                  name: https
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: pve2-endpoint
+  labels:
+    kubernetes.io/service-name: pve2-endpoint
+    endpointslice.kubernetes.io/managed-by: fluxcd.io
+addressType: IPv4
+endpoints:
+  - addresses:
+      - "${EXT_ENDPOINT_PVE2_IP}"
+    conditions:
+      ready: true
+ports:
+  - name: https
+    port: 8006
+    protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pve2-endpoint
+spec:
+  ports:
+    - name: https
+      port: 8006
+      targetPort: 8006
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: pve2-ingress
+  annotations:
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
+spec:
+  ingressClassName: internal
+  tls:
+    - hosts:
+        - "pve2.${SECRET_DOMAIN}"
+  rules:
+    - host: "pve2.${SECRET_DOMAIN}"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: pve2-endpoint
+                port:
+                  name: https
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: pve3-endpoint
+  labels:
+    kubernetes.io/service-name: pve3-endpoint
+    endpointslice.kubernetes.io/managed-by: fluxcd.io
+addressType: IPv4
+endpoints:
+  - addresses:
+      - "${EXT_ENDPOINT_PVE3_IP}"
+    conditions:
+      ready: true
+ports:
+  - name: https
+    port: 8006
+    protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pve3-endpoint
+spec:
+  ports:
+    - name: https
+      port: 8006
+      targetPort: 8006
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: pve3-ingress
+  annotations:
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
+spec:
+  ingressClassName: internal
+  tls:
+    - hosts:
+        - "pve3.${SECRET_DOMAIN}"
+  rules:
+    - host: "pve3.${SECRET_DOMAIN}"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: pve3-endpoint
+                port:
+                  name: https
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: pve4-endpoint
+  labels:
+    kubernetes.io/service-name: pve4-endpoint
+    endpointslice.kubernetes.io/managed-by: fluxcd.io
+addressType: IPv4
+endpoints:
+  - addresses:
+      - "${EXT_ENDPOINT_PVE4_IP}"
+    conditions:
+      ready: true
+ports:
+  - name: https
+    port: 8006
+    protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pve4-endpoint
+spec:
+  ports:
+    - name: https
+      port: 8006
+      targetPort: 8006
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: pve4-ingress
+  annotations:
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
+spec:
+  ingressClassName: internal
+  tls:
+    - hosts:
+        - "pve4.${SECRET_DOMAIN}"
+  rules:
+    - host: "pve4.${SECRET_DOMAIN}"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: pve4-endpoint
+                port:
+                  name: https
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: dellomv-endpoint
+  labels:
+    kubernetes.io/service-name: dellomv-endpoint
+    endpointslice.kubernetes.io/managed-by: fluxcd.io
+addressType: IPv4
+endpoints:
+  - addresses:
+      - "${EXT_ENDPOINT_DELLOMV_IP}"
+    conditions:
+      ready: true
+ports:
+  - name: http
+    port: 80
+    protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dellomv-endpoint
+spec:
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dellomv-ingress
+spec:
+  ingressClassName: internal
+  tls:
+    - hosts:
+        - "dellomv.${SECRET_DOMAIN}"
+  rules:
+    - host: "dellomv.${SECRET_DOMAIN}"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: dellomv-endpoint
+                port:
+                  name: http
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: omvbak-endpoint
+  labels:
+    kubernetes.io/service-name: omvbak-endpoint
+    endpointslice.kubernetes.io/managed-by: fluxcd.io
+addressType: IPv4
+endpoints:
+  - addresses:
+      - "${EXT_ENDPOINT_OMVBAK_IP}"
+    conditions:
+      ready: true
+ports:
+  - name: http
+    port: 80
+    protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: omvbak-endpoint
+spec:
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: omvbak-ingress
+spec:
+  ingressClassName: internal
+  tls:
+    - hosts:
+        - "omvbak.${SECRET_DOMAIN}"
+  rules:
+    - host: "omvbak.${SECRET_DOMAIN}"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: omvbak-endpoint
+                port:
+                  name: http

@@ -2,16 +2,48 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
+  name: ext-endpoints-secrets
+  namespace: flux-system
+spec:
+  interval: 30m
+  path: ./kubernetes/apps/external-apps/ext-endpoints/secrets
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: home-kubernetes
+  targetNamespace: flux-system
+  timeout: 5m
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
   name: &app ext-endpoints
   namespace: flux-system
+  labels:
+    substitution.flux.home.arpa/disabled: "true"
 spec:
   dependsOn:
     - name: external-secrets
+    - name: ext-endpoints-secrets
   targetNamespace: external-apps
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
   path: ./kubernetes/apps/external-apps/ext-endpoints/app
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-settings
+      - kind: Secret
+        name: cluster-secrets
+      - kind: ConfigMap
+        name: cluster-user-settings
+        optional: true
+      - kind: Secret
+        name: cluster-user-secrets
+        optional: true
+      - kind: Secret
+        name: ext-endpoints-addresses
   prune: false
   sourceRef:
     kind: GitRepository

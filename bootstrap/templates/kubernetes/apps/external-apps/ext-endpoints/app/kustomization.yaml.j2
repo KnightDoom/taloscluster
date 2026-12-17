@@ -7,6 +7,9 @@ resources:
   # Include secret.sops.yaml only if required
   - ./endpoint.yaml
   - ./externalsecret.yaml
+#% if bootstrap_external_endpoints %#
+  - ./internal-endpoints.yaml
+#% endif %#
   #- ./helmrelease.yaml
 #configMapGenerator:
 #  - name: ext-endpoints-helm-values
