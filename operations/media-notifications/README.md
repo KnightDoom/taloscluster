@@ -21,10 +21,14 @@ In each app, open **Settings → Connect** or **Settings → Notifications**, se
 | Apprise Configuration Key | `media-alerts` |
 | Stateless URLs and Tags | Leave blank |
 | Notification Type | Info |
-| Include Poster | Off, where available |
+| Include Poster | Optional in Sonarr and Radarr |
 | Username and Password | Leave blank when using the cluster's internal Apprise Service |
 
 Enable the triggers listed above. Keep **On Health Issue** and **On Health Restored** off for these connections since Gatus owns those incidents. Use **Test**, confirm a message on ntfy, then save. Successful release grabs and imports can be enabled later if you want that volume. [Sonarr Connect](https://wiki.servarr.com/sonarr/settings#connect) · [Radarr Connect](https://wiki.servarr.com/radarr/settings#connect) · [Prowlarr notifications](https://wiki.servarr.com/prowlarr/settings#notifications)
+
+### Movie and series posters
+
+Turn on **Include Poster** in the Sonarr or Radarr Apprise connection, then click **Test**. The test sends the app logo. Events tied to a movie or series can attach a poster when the app has one. The [notification guide](../../docs/notifications.md#send-attachments) covers file uploads and public attachment URLs for other apps. [Sonarr Apprise sender](https://github.com/Sonarr/Sonarr/blob/develop/src/NzbDrone.Core/Notifications/Apprise/Apprise.cs) · [Radarr Apprise sender](https://github.com/Radarr/Radarr/blob/develop/src/NzbDrone.Core/Notifications/Apprise/Apprise.cs)
 
 ## Tautulli
 

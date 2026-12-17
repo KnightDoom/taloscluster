@@ -48,6 +48,9 @@ spec:
               portNum: &port 8000
               PGID: 1000
               PUID: 1000
+              APPRISE_ATTACH_SIZE: "5"
+              APPRISE_ATTACH_ALLOW_URL: "*"
+              APPRISE_ATTACH_REJECT_URL: "127.0.* localhost* internal"
               TZ: America/New_York
             # envFrom: *envFrom
             probes:
@@ -116,6 +119,11 @@ spec:
           # - path: /scripts/pushover-notifier.sh
             # subPath: pushover-notifier.sh
             # readOnly: true
+      attachments:
+        type: emptyDir
+        sizeLimit: 64Mi
+        globalMounts:
+          - path: /attachments
       tmp:
         type: emptyDir
         globalMounts:

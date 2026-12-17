@@ -126,6 +126,11 @@ def validate(data: dict) -> None:
     validate_schematic_id(data)
     validate_age(data)
 
+    if "bootstrap_apprise_attachment_allow_url" in data and not isinstance(
+        data["bootstrap_apprise_attachment_allow_url"], str
+    ):
+        raise ValueError("bootstrap_apprise_attachment_allow_url must be a string")
+
     if not data.get('skip_tests', False):
         validate_nodes(data)
 

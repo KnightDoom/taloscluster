@@ -101,3 +101,19 @@ curl --fail --silent --show-error \
 ```
 
 Confirm the same title and timestamp in a subscriber's client and the expected local JSONL. Use OMV **Test** or the Proxmox webhook **Test** to prove the sender path as well. To rotate the control-machine token, rerun `subscribe.py --set-token` as above, restart the user service, and verify subscription before revoking the old token.
+
+## Send attachments
+
+Any app that can reach Apprise can upload an attachment of up to 5 MB or provide a public HTTP(S) URL. Use a direct upload for files on private or cluster-only addresses. [Apprise attachment settings](https://appriseit.com/api/security/#web-address-attachments)
+
+Set `bootstrap_apprise_attachment_allow_url` in private `config.yaml` and render the manifests when you change the setting. It defaults to `'*'` for public URLs. Use a space-separated string of URL patterns to narrow the sources, or `''` to accept uploads only.
+
+For example, run this from a pod that can reach Apprise. Replace the file path and saved configuration key to match the sending app.
+
+```sh
+curl -fsS \
+  -F 'title=Attachment test' \
+  -F 'body=Verify that the image reaches ntfy.' \
+  -F 'attach1=@/path/to/image.png' \
+  http://apprise.observability.svc.cluster.local:8000/notify/media-alerts
+```

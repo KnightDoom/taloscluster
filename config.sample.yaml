@@ -103,6 +103,10 @@ bootstrap_plex:
   export_path: /export/media
   load_balancer_ip: 192.168.86.236
 
+# Apprise attachment fetch sources. Use '*' for public URLs, or list URL patterns separated by spaces.
+# Use an empty string to accept uploads only. Private addresses are blocked for URL fetches.
+bootstrap_apprise_attachment_allow_url: '*'
+
 # Supply the credentials for the apps you enable in private config.yaml.
 bootstrap_apikeys:
   notifiarr: ''
