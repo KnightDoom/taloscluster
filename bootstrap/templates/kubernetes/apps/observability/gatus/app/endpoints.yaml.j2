@@ -61,8 +61,12 @@ endpoints:
     # Return the highest error value, or zero if there are no errors, only when
     # the exporter is scraping successfully and has both status and health data.
 #% set labels = 'namespace="media",endpoint="exportarr",job="' ~ app ~ '"' %#
+#% set error_labels = labels ~ ',type=~"(?i)error"' %#
+#% if app == "radarr" %#
+#% set error_labels = error_labels ~ ',source!="RemovedMovieCheck"' %#
+#% endif %#
     body: >-
-      query=(max(#{ app }#_system_health_issues{#{ labels }#,type=~"(?i)error"}) or vector(0))
+      query=(max(#{ app }#_system_health_issues{#{ error_labels }#}) or vector(0))
       and (min(up{#{ labels }#}) == 1)
       and (min(#{ app }#_system_status{#{ labels }#}) == 1)
       and count(#{ app }#_system_health_issues{#{ labels }#})

@@ -37,6 +37,7 @@ mise exec -- kubectl -n observability rollout restart deployment/gatus
 Prometheus scrapes Exportarr in the Sonarr, Radarr, Prowlarr, Bazarr, and SABnzbd pods using the [media PodMonitor](../../kubernetes/apps/media/exportarr/app/podmonitor.yaml). Gatus queries the existing internal Prometheus Service once a minute for Sonarr, Radarr, and Prowlarr. Exportarr uses the existing credentials from External Secrets. Gatus needs no media API keys.
 
 - Each of the three API health checks requires a successful scrape, a healthy system status, and a health metric. A healthy app or an app with only warnings passes. An error, a failed scrape, or missing health data counts as a failure.
+- The Radarr query excludes `RemovedMovieCheck`, which covers titles removed from TMDb. Other error sources still count toward the alert threshold.
 - Sonarr, Radarr, and Prowlarr web probes appear on the status page. Their API health checks send alerts to `media-alerts`. Bazarr and SABnzbd continue to alert on web reachability.
 - A Prometheus outage can trigger all three API health alerts. Check the Prometheus status entry first if they fail together.
 
@@ -46,7 +47,7 @@ Check that the three API health entries appear after rollout. If an entry stays 
 mise exec -- kubectl -n observability port-forward svc/kube-prometheus-stack-prometheus 9090:9090
 ```
 
-Open `http://localhost:9090` and run `up{namespace="media",endpoint="exportarr"}`. Each of the five jobs should return `1`. For an app health alert, inspect its `<app>_system_status` and `<app>_system_health_issues` series. A health issue with `type="error"` and value `1` should keep the Gatus check failed until the issue clears. The app's System Health page has the details. [Exportarr health metrics](https://github.com/onedr0p/exportarr/blob/v2.3.0/internal/arr/collector/health.go)
+Open `http://localhost:9090` and run `up{namespace="media",endpoint="exportarr"}`. Each of the five jobs should return `1`. For an app health alert, inspect its `<app>_system_status` and `<app>_system_health_issues` series. An error included in the query keeps the Gatus check failed until the app clears it. The app's System Health page has the details. [Exportarr health metrics](https://github.com/onedr0p/exportarr/blob/v2.3.0/internal/arr/collector/health.go)
 
 ## Verify delivery
 

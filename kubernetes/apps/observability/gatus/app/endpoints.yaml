@@ -89,7 +89,7 @@ endpoints:
     # Return the highest error value, or zero if there are no errors, only when
     # the exporter is scraping successfully and has both status and health data.
     body: >-
-      query=(max(radarr_system_health_issues{namespace="media",endpoint="exportarr",job="radarr",type=~"(?i)error"}) or vector(0))
+      query=(max(radarr_system_health_issues{namespace="media",endpoint="exportarr",job="radarr",type=~"(?i)error",source!="RemovedMovieCheck"}) or vector(0))
       and (min(up{namespace="media",endpoint="exportarr",job="radarr"}) == 1)
       and (min(radarr_system_status{namespace="media",endpoint="exportarr",job="radarr"}) == 1)
       and count(radarr_system_health_issues{namespace="media",endpoint="exportarr",job="radarr"})
