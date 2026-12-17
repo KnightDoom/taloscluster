@@ -21,10 +21,16 @@ In each app, open **Settings → Connect** or **Settings → Notifications**, se
 | Apprise Configuration Key | `media-alerts` |
 | Stateless URLs and Tags | Leave blank |
 | Notification Type | Info |
-| Include Poster | Off, where available |
+| Include Poster | Optional for Radarr after enabling attachment support below |
 | Username and Password | Leave blank when using the cluster's internal Apprise Service |
 
 Enable the triggers listed above. Keep **On Health Issue** and **On Health Restored** off for these connections since Gatus owns those incidents. Use **Test**, confirm a message on ntfy, then save. Successful release grabs and imports can be enabled later if you want that volume. [Sonarr Connect](https://wiki.servarr.com/sonarr/settings#connect) · [Radarr Connect](https://wiki.servarr.com/radarr/settings#connect) · [Prowlarr notifications](https://wiki.servarr.com/prowlarr/settings#notifications)
+
+### Radarr posters
+
+After Flux rolls out Apprise with attachment support, turn on **Include Poster** in the Radarr Apprise connection. Keep the same server URL and `media-alerts` configuration key. Click **Test** and check that ntfy receives the Radarr logo as an attachment. Save the connection and check a movie-specific event to see its poster.
+
+The deployment allows files up to 5 MB from the TMDb poster path and the Radarr test-logo URL. Movie-specific events such as manual interaction required can include a poster when Radarr has one. Application updates have no movie artwork. [Radarr Apprise sender](https://github.com/Radarr/Radarr/blob/develop/src/NzbDrone.Core/Notifications/Apprise/Apprise.cs) · [Apprise attachment settings](https://docs.linuxserver.io/images/docker-apprise-api/#environment-variables-e)
 
 ## Tautulli
 
