@@ -5,18 +5,15 @@ originRequest:
 ingress:
   - hostname: "wgt.${SECRET_DOMAIN}"
     #% set access = wstunnel_access | default({}, true) %#
-    #% set access_required = access.required is not sameas false %#
-    #% if not access_required or ((access.team | default('')) and (access.audience | default(''))) %#
+    #% if (access.team | default('')) and (access.audience | default('')) %#
     service: http://wstunnel.network.svc.cluster.local:8080
     originRequest:
       http2Origin: false
-      #% if access_required %#
       access:
         required: true
         teamName: #{ access.team | tojson }#
         audTag:
           - #{ access.audience | tojson }#
-      #% endif %#
     #% else %#
     service: http_status:404
     #% endif %#
