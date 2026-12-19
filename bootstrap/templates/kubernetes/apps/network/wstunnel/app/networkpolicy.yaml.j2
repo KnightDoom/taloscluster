@@ -10,7 +10,14 @@ spec:
   ingress:
     - fromEndpoints:
         - matchLabels:
+            #% set access = wstunnel_access | default({}, true) %#
+            #% if access.required is sameas false %#
+            app.kubernetes.io/name: ingress-nginx
+            app.kubernetes.io/instance: ingress-nginx-external
+            app.kubernetes.io/component: controller
+            #% else %#
             app.kubernetes.io/name: cloudflared
+            #% endif %#
       toPorts:
         - ports:
             - port: "8080"

@@ -10,7 +10,9 @@ spec:
   ingress:
     - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: cloudflared
+            app.kubernetes.io/name: ingress-nginx
+            app.kubernetes.io/instance: ingress-nginx-external
+            app.kubernetes.io/component: controller
       toPorts:
         - ports:
             - port: "8080"

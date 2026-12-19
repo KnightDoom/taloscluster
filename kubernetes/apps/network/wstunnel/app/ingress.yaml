@@ -1,0 +1,27 @@
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: wstunnel
+  labels:
+    ingress-class: external
+  annotations:
+    external-dns.kubernetes.io/controller: ignore
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+spec:
+  ingressClassName: external
+  tls:
+    - hosts:
+        - "wgt.${SECRET_DOMAIN}"
+  rules:
+    - host: "wgt.${SECRET_DOMAIN}"
+      http:
+        paths:
+          - path: /v1/events
+            pathType: Exact
+            backend:
+              service:
+                name: wstunnel
+                port:
+                  name: http

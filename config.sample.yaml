@@ -76,6 +76,11 @@ bootstrap_cloudflare:
     account_id: ''
     secret: ''
     ingress_vip: 192.168.86.231
+# Require Cloudflare Access by default. Set required to false to enable the WebSocket Ingress without service tokens.
+wstunnel_access:
+  required: true
+  team: ''
+  audience: ''
 bootstrap_feature_gates:
   dual_stack_ipv4_first: false
 
