@@ -3,6 +3,10 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ./deployment.yaml
+  #% set access = wstunnel_access | default({}, true) %#
+  #% if access.required is sameas false %#
+  - ./ingress.yaml
+  #% endif %#
   - ./networkpolicy.yaml
   - ./restrictions.yaml
   - ./service.yaml

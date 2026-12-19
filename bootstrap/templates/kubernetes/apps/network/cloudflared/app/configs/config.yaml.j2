@@ -5,7 +5,18 @@ originRequest:
 ingress:
   - hostname: "wgt.${SECRET_DOMAIN}"
     #% set access = wstunnel_access | default({}, true) %#
-    #% if (access.team | default('')) and (access.audience | default('')) %#
+    #% if access.required is sameas false %#
+    path: "^/v1/events$"
+    service: https://ingress-nginx-external-controller.network.svc.cluster.local:443
+    originRequest:
+      httpHostHeader: "wgt.${SECRET_DOMAIN}"
+      http2Origin: false
+      #% if not bootstrap_cloudflare.acme.production %#
+      noTLSVerify: true
+      #% endif %#
+  - hostname: "wgt.${SECRET_DOMAIN}"
+    service: http_status:404
+    #% elif (access.team | default('')) and (access.audience | default('')) %#
     service: http://wstunnel.network.svc.cluster.local:8080
     originRequest:
       http2Origin: false

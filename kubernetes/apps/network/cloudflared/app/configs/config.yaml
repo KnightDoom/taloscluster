@@ -4,6 +4,12 @@ originRequest:
 
 ingress:
   - hostname: "wgt.${SECRET_DOMAIN}"
+    path: "^/v1/events$"
+    service: https://ingress-nginx-external-controller.network.svc.cluster.local:443
+    originRequest:
+      httpHostHeader: "wgt.${SECRET_DOMAIN}"
+      http2Origin: false
+  - hostname: "wgt.${SECRET_DOMAIN}"
     service: http_status:404
   - hostname: "${SECRET_DOMAIN}"
     service: https://ingress-nginx-external-controller.network.svc.cluster.local:443
