@@ -3,54 +3,44 @@
 Use your cluster domain for `${SECRET_DOMAIN}` in the examples below.
 
 Clients connect to `wss://wgt.${SECRET_DOMAIN}:443`. Cloudflare Tunnel routes the
-WebSocket to wstunnel. The wstunnel pod forwards UDP to the
+WebSocket to the private wstunnel Service. The wstunnel pod forwards UDP to the
 single WireGuard backend on port 51823. The backend address is stored in the
 SOPS-encrypted wstunnel Secret and is visible in the live Cilium policy.
 
 ## Configure Cloudflare Access
 
-To use WireGuard peer keys without a Cloudflare service token, add this to your
-local `config.yaml`.
+Set `wstunnel_access.required: false` in your local `config.yaml` to use
+WireGuard peer authentication without Cloudflare service tokens. Cloudflare
+Tunnel sends the exact `/v1/events` path through the external Gateway to
+wstunnel. The policy permits the relay to open only UDP 51823 to the configured
+WireGuard host. An existing Cloudflare Access edge policy must also allow
+token-free connections.
 
-```yaml
-wstunnel_access:
-  required: false
-```
+### Require service tokens
 
-If an Access application already covers `wgt.${SECRET_DOMAIN}`, update the
-matching Cloudflare policy to allow connections without a service token. Cloudflare
-applies that policy independently of this setting.
+Use the following setup when `required` is `true` or omitted.
 
-In this mode, Cloudflare Tunnel sends the exact `/v1/events` path to the
-cluster's `external` Ingress, which forwards it to the private wstunnel Service.
-Use the default wstunnel upgrade path. The existing Cloudflare Tunnel DNS record
-owns the public hostname, and the Ingress uses the external controller's default
-TLS certificate.
+1. In Cloudflare Zero Trust, create a self-hosted Access application for
+   `wgt.${SECRET_DOMAIN}`. Add a Service Auth policy that accepts the service
+   tokens issued to your client devices. Issue separate tokens so each can be
+   revoked individually.
+2. Add the Cloudflare Access team slug and the application's audience tag to the
+   local `config.yaml`. Use the slug from `<team>.cloudflareaccess.com`.
 
-To require a token, create a self-hosted Access application for
-`wgt.${SECRET_DOMAIN}` with a Service Auth policy. Issue a separate token for each
-device so you can revoke it individually. Set the Access team slug from
-`<team>.cloudflareaccess.com` and the application's audience tag.
+   ```yaml
+   wstunnel_access:
+     required: true
+     team: "<team>"
+     audience: "<application-audience-tag>"
+   ```
 
-```yaml
-wstunnel_access:
-  required: true
-  team: "<team>"
-  audience: "<application-audience-tag>"
-```
-
-When `required` is omitted, it defaults to `true`. In that mode, the exact hostname
-returns HTTP 404 until both Access settings are present. Once configured,
-cloudflared validates the Access JWT before forwarding the upgrade directly to
-the private Service. Flux prunes the token-free Ingress in this mode.
-
-Run `mise exec -- task configure -y` and commit the generated cloudflared
-configuration to apply changes through Flux.
+3. Run `mise exec -- task configure -y` and commit the generated cloudflared configuration.
+   The exact hostname returns HTTP 404 until both values are configured. Once
+   enabled, cloudflared validates the Access JWT before forwarding the upgrade.
 
 ## Configure and verify a client
 
-Set `WG_BACKEND_IP` to the private WireGuard address on the client. With Access
-disabled, start wstunnel as follows.
+Set `WG_BACKEND_IP` to the private WireGuard address on the client. This example uses the token-free route.
 
 ```sh
 wstunnel client --tls-verify-certificate \
@@ -58,25 +48,10 @@ wstunnel client --tls-verify-certificate \
   "wss://wgt.${SECRET_DOMAIN}:443"
 ```
 
-When Access is required, add `--http-headers-file /path/to/access-headers`.
-The file contains a `CF-Access-Client-Id: <id>` line and a
-`CF-Access-Client-Secret: <secret>` line. Make the file readable only by the
-account that runs wstunnel.
+When service tokens are required, add `--http-headers-file /path/to/access-headers`. Keep that file private to the account running wstunnel. It contains a `CF-Access-Client-Id: <id>` line and a
+`CF-Access-Client-Secret: <secret>` line.
 
 Set the WireGuard peer endpoint to `127.0.0.1:51823`. For a full-tunnel peer,
 route wstunnel's outer connection via the client's ordinary network. Test a
 WireGuard handshake, traffic after an idle period, and reconnect from the
-restricted network. Check that the upgrade rejects missing tokens when Access
-is required, and that TCP forwarding, reverse tunnels, and other destinations
-are rejected in both modes.
-
-
-## Identify tunnel traffic
-
-The client carries WireGuard datagrams over WebSocket on TCP 443. The Ingress
-also uses TCP to reach the wstunnel Service on port 8080. In token-free mode, a
-WebSocket upgrade can reach the relay without a service token and WireGuard peer
-keys authenticate VPN traffic. An HTTP `101` shows that the WebSocket was
-upgraded. Check the WireGuard peer's last handshake to verify VPN access. The
-wstunnel pod's only permitted backend destination is UDP 51823 on the configured
-WireGuard host.
+restricted network. When Access is required, check that the upgrade fails without a token. In both modes, verify that TCP forwarding, reverse tunnels, and alternate destinations are rejected.

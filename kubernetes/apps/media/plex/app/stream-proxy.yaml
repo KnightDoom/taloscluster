@@ -65,40 +65,44 @@ spec:
       port: 8080
       targetPort: http
 ---
-apiVersion: networking.k8s.io/v1
-kind: Ingress
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
 metadata:
-  name: plex-streams-internal
+  name: plex-internal
 spec:
-  ingressClassName: internal
+  parentRefs:
+    - name: internal
+      namespace: network
+  hostnames:
+    - plex.${SECRET_DOMAIN}
   rules:
-    - host: plex.${SECRET_DOMAIN}
-      http:
-        paths:
-          - path: /library/streams
-            pathType: Prefix
-            backend:
-              service:
-                name: plex-stream-proxy
-                port:
-                  name: http
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: plex-stream-proxy
+          port: 8080
+      timeouts:
+        request: 0s
 ---
-apiVersion: networking.k8s.io/v1
-kind: Ingress
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
 metadata:
-  name: plex-streams-external
-  annotations:
-    external-dns.kubernetes.io/target: "external.${SECRET_DOMAIN}"
+  name: plex-external
 spec:
-  ingressClassName: external
+  parentRefs:
+    - name: external
+      namespace: network
+  hostnames:
+    - pk.${SECRET_DOMAIN}
   rules:
-    - host: pk.${SECRET_DOMAIN}
-      http:
-        paths:
-          - path: /library/streams
-            pathType: Prefix
-            backend:
-              service:
-                name: plex-stream-proxy
-                port:
-                  name: http
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: plex-stream-proxy
+          port: 8080
+      timeouts:
+        request: 0s

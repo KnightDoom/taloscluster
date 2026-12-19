@@ -53,7 +53,10 @@ tasks:
         helmreleases
         certificates
         certificaterequests
-        ingresses
+        gatewayclasses
+        gateways
+        httproutes
+        referencegrants
         pods
     preconditions:
       - test -f {{.KUBECONFIG}}

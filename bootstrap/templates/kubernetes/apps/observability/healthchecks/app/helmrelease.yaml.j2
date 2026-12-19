@@ -114,16 +114,21 @@ spec:
         ports:
           http:
             port: 8000
-    ingress:
+    route:
       app:
-        className: internal
-        hosts:
-          - host: "healthchecks.${SECRET_DOMAIN}"
-            paths:
-              - path: /
-                service:
-                  identifier: app
-                  port: http
+        parentRefs:
+          - name: internal
+            namespace: network
+        hostnames:
+          - healthchecks.${SECRET_DOMAIN}
+        rules:
+          - matches:
+              - path:
+                  type: PathPrefix
+                  value: /
+            backendRefs:
+              - identifier: app
+                port: http
     persistence:
       data:
         existingClaim: healthchecks-data

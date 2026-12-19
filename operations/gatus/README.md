@@ -2,7 +2,7 @@
 
 Use your cluster domain for `${SECRET_DOMAIN}` in the URLs below.
 
-Flux deploys Gatus in `observability` at `https://gatus.${SECRET_DOMAIN}` on the internal ingress. Home Assistant is probed through its existing LAN-backed Kubernetes Service. Plex, Tautulli, qBittorrent, SABnzbd, Bazarr, Sonarr, Radarr and Prowlarr use their in-cluster Services. Apprise, ntfy, and Prometheus have status entries so you can inspect the monitoring and delivery path. The independent outage path is Stage 5.
+Flux deploys Gatus in `observability` at `https://gatus.${SECRET_DOMAIN}` through the internal Gateway. Home Assistant is probed through its existing LAN-backed Kubernetes Service. Plex, Tautulli, qBittorrent, SABnzbd, Bazarr, Sonarr, Radarr and Prowlarr use their in-cluster Services. Apprise, ntfy, and Prometheus have status entries so you can inspect the monitoring and delivery path. The independent outage path is Stage 5.
 
 Gatus opens an incident after three failed probes and resolves it after two successful probes. The alert thresholds live in [the Gatus config template](../../bootstrap/templates/kubernetes/apps/observability/gatus/app/config.yaml.j2) and its [generated file](../../kubernetes/apps/observability/gatus/app/config.yaml). Alert titles contain the check name and Down or Recovery. Gatus stores status history in memory for this deployment. A restart resets its history and starts a new evaluation window. The control machine retains the notifications it already received. [Gatus alert rules](https://github.com/TwiN/gatus/blob/v5.38.0/README.md#alerting)
 

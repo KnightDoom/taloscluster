@@ -51,6 +51,7 @@ bootstrap/templates/kubernetes/apps/<namespace>/
     app/
       kustomization.yaml.j2
       helmrelease.yaml.j2
+      httproute.yaml.j2         # when exposing an HTTP service
       secret.sops.yaml.j2        # when needed
       externalsecret.yaml.j2     # when needed
       kustomizeconfig.yaml.j2    # when needed

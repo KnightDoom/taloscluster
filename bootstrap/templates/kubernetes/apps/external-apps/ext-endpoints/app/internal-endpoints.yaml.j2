@@ -38,28 +38,26 @@ spec:
       targetPort: #{ port }#
       protocol: TCP
 ---
-apiVersion: networking.k8s.io/v1
-kind: Ingress
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
 metadata:
-  name: #{ name }#-ingress
-#% if scheme == 'https' %#
-  annotations:
-    nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
-#% endif %#
+  name: #{ name }#
 spec:
-  ingressClassName: internal
-  tls:
-    - hosts:
-        - "#{ name }#.${SECRET_DOMAIN}"
+  parentRefs:
+    - name: internal
+      namespace: network
+  hostnames:
+    - "#{ name }#.${SECRET_DOMAIN}"
   rules:
-    - host: "#{ name }#.${SECRET_DOMAIN}"
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: #{ name }#-endpoint
-                port:
-                  name: #{ scheme }#
+    - timeouts:
+        request: 0s
+      backendRefs:
+        #% if scheme == 'https' %#
+        - name: gateway-backend-proxy
+          namespace: network
+          port: 8080
+        #% else %#
+        - name: #{ name }#-endpoint
+          port: #{ port }#
+        #% endif %#
 #% endfor %#
