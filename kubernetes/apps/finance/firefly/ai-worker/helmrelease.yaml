@@ -92,27 +92,21 @@ spec:
         ports:
           http:
             port: *port
-    ingress:
+    route:
       app:
-        className: internal
-        #annotations:
-        # - nginx.ingress.kubernetes.io/app-root: /firefly
-        hosts:
-          - host: "{{ .Release.Name }}.${SECRET_DOMAIN}"
-            paths:
-              - path: /
-                pathType: Prefix
-                service:
-                  identifier: app
-                  port: http
-      # scripts:
-        # type: configMap
-        # name: radarr-configmap
-        # defaultMode: 0775
-        # globalMounts:
-          # - path: /scripts/pushover-notifier.sh
-            # subPath: pushover-notifier.sh
-            # readOnly: true
+        parentRefs:
+          - name: internal
+            namespace: network
+        hostnames:
+          - '{{ .Release.Name }}.${SECRET_DOMAIN}'
+        rules:
+          - matches:
+              - path:
+                  type: PathPrefix
+                  value: /
+            backendRefs:
+              - identifier: app
+                port: http
     persistence:
       config:
         existingClaim: firefly-aiworker-config

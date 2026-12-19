@@ -33,5 +33,5 @@ Make one change at a time. Record source and destination identities, a tested re
 
 1. Inventory its Helm values, credentials, database, PVCs, storage class, any static PVs, host or NFS mounts, and DNS. Copy application-native backups along with storage backups. Choose a compatible app and database version on the destination.
 2. Quiesce writes at the agreed cutover point, record the backup ID and time, and restore into distinct claims or the isolated destination. Use an app-specific restore when consistency requires it. [Longhorn restore](disaster-recovery.md#recover-a-longhorn-volume-or-a-database) · [PostgreSQL recovery](postgres-recovery.md)
-3. Check reads and application data before switching ingress or DNS. Follow with an expected write, authentication, backup completion, and notification verification. Keep the previous writer disabled during verification.
+3. Check reads and application data before switching Gateway routes or DNS. Follow with an expected write, authentication, backup completion, and notification verification. Keep the previous writer disabled during verification.
 4. Restore traffic to the old instance only when any destination writes have been preserved or deliberately reconciled. Update Git and the backup schedule for the new location.

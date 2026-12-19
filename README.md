@@ -16,7 +16,7 @@ The features included will depend on the type of configuration you want to use. 
 2. **"Flux cluster with Cloudflare"** - An addition to "**Flux cluster**" that provides DNS and SSL with [Cloudflare](https://www.cloudflare.com/). [Cloudflare Tunnel](https://www.cloudflare.com/products/tunnel/) is also included to provide external access to certain applications deployed in your cluster.
 
     - **Required:** A Cloudflare account with a domain managed in your Cloudflare account.
-    - **Components:** [ingress-nginx](https://github.com/kubernetes/ingress-nginx/), [external-dns](https://github.com/kubernetes-sigs/external-dns) and [cloudflared](https://github.com/cloudflare/cloudflared).
+    - **Components:** [Cilium Gateway API](https://docs.cilium.io/en/stable/network/servicemesh/gateway-api/gateway-api/), [external-dns](https://github.com/kubernetes-sigs/external-dns) and [cloudflared](https://github.com/cloudflare/cloudflared).
 
 **Other features include:**
 
@@ -74,13 +74,16 @@ For a new independent cluster, `mise exec -- task init` creates private `config.
 
 #### 🌐 Public DNS
 
-  📍 _Use the `external` ingress class to make applications public to the internet_
-
-The `external-dns` application created in the `networking` namespace will handle creating public DNS records. By default, `echo-server` and the `flux-webhook` are the only subdomains reachable from the public internet. In order to make additional applications public you must set set the correct ingress class name and ingress annotations like in the HelmRelease for `echo-server`.
+Attach an `HTTPRoute` to the `external` Gateway in the `network` namespace
+for public apps. ExternalDNS reads routes attached to that Gateway and points
+their records at Cloudflare Tunnel. Configure the app's authentication before
+attaching a public route.
 
 #### 🏠 Home DNS
 
-  📍 _Use the `internal` ingress class to make applications private to your network_
+Attach private apps to the `internal` Gateway in the `network` namespace.
+See the [Gateway API runbook](docs/gateway-api.md) for the route layout,
+migration checks, and app generator.
 
 `k8s_gateway` will provide DNS resolution to external Kubernetes resources (i.e. points of entry to the cluster) from any device that uses your home DNS server. For this to work, your home DNS server must be configured to forward DNS queries for `${bootstrap_cloudflare.domain}` to `${bootstrap_cloudflare.gateway_vip}` instead of the upstream DNS server(s) it normally uses. This is a form of **split DNS** (aka split-horizon DNS / conditional forwarding).
 
@@ -92,7 +95,7 @@ The `external-dns` application created in the `networking` namespace will handle
 > server=/${bootstrap_cloudflare.domain}/${bootstrap_cloudflare.gateway_vip}
 > ```
 > 2. Restart dnsmasq on the server.
-> 3. Query an internal-only subdomain from your workstation (any `internal` class ingresses): `dig @${home-dns-server-ip} echo-server-internal.${bootstrap_cloudflare.domain}`. It should resolve to `${bootstrap_cloudflare.ingress_vip}`.
+> 3. Query an internal-only subdomain from your workstation: `dig @"$HOME_DNS_SERVER_IP" "healthchecks.${SECRET_DOMAIN}"`. It should resolve to `${bootstrap_cloudflare.ingress_vip}`.
 
 If you're having trouble with DNS be sure to check out these two GitHub discussions: [Internal DNS](https://github.com/onedr0p/cluster-template/discussions/719) and [Pod DNS resolution broken](https://github.com/onedr0p/cluster-template/discussions/635).
 

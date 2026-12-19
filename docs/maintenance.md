@@ -29,6 +29,8 @@ mise exec -- kubectl get certificates -A
 
 Check `node:talos_var_free_ratio` in Prometheus and the node's Kubernetes `DiskPressure` condition separately. The ConfigMap-backed Longhorn and Talos alert thresholds are maintained in Git. Check the source and generated maps when tuning them. [Disk alert settings](../operations/healthchecks/README.md#talos-disk-alerts) · [Longhorn thresholds](../kubernetes/apps/observability/kube-prometheus-stack/app/longhorn-alert-thresholds.yaml)
 
+Review the [Gateway API checks](gateway-api.md#verify-the-cutover) after changes to routing, certificates, or DNS.
+
 ## Weekly and before maintenance
 
 - Check the most recent successful recurring jobs, backup size, retention, and recoverability on `backup-nfs`. Include pgBackRest's catalog and WAL archive coverage when PostgreSQL needs point-in-time recovery. Review the Longhorn backup, trim, and snapshot cleanup schedules against storage capacity and other maintenance windows. [PostgreSQL recovery](postgres-recovery.md)

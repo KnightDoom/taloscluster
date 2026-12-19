@@ -54,5 +54,5 @@ spec:
       #% endif %#
       externalTrafficPolicy: "#{ 'Local' if bgp.enabled else 'Cluster' }#"
 
-    watchedResources: ["Ingress", "Service"]
+    watchedResources: ["HTTPRoute", "Service"]
 

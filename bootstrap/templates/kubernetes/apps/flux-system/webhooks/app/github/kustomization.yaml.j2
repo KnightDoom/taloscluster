@@ -4,6 +4,6 @@ kind: Kustomization
 resources:
   - ./secret.sops.yaml
   #% if bootstrap_cloudflare.enabled %#
-  - ./ingress.yaml
+  - ./httproute.yaml
   #% endif %#
   - ./receiver.yaml

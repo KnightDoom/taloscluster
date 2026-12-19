@@ -24,6 +24,5 @@ resources:
   - ./nvdp.yaml
   - ./longhorn.yaml
   - ./external-dns.yaml
-  - ./ingress-nginx.yaml
   - ./k8s-gateway.yaml
   - ./nvidia.yaml

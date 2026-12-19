@@ -28,28 +28,23 @@ spec:
       targetPort: 8006
       protocol: TCP
 ---
-apiVersion: networking.k8s.io/v1
-kind: Ingress
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
 metadata:
-  name: pve1-ingress
-  annotations:
-    nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
+  name: pve1
 spec:
-  ingressClassName: internal
-  tls:
-    - hosts:
-        - "pve1.${SECRET_DOMAIN}"
+  parentRefs:
+    - name: internal
+      namespace: network
+  hostnames:
+    - "pve1.${SECRET_DOMAIN}"
   rules:
-    - host: "pve1.${SECRET_DOMAIN}"
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: pve1-endpoint
-                port:
-                  name: https
+    - timeouts:
+        request: 0s
+      backendRefs:
+        - name: gateway-backend-proxy
+          namespace: network
+          port: 8080
 ---
 apiVersion: discovery.k8s.io/v1
 kind: EndpointSlice
@@ -80,28 +75,23 @@ spec:
       targetPort: 8006
       protocol: TCP
 ---
-apiVersion: networking.k8s.io/v1
-kind: Ingress
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
 metadata:
-  name: pve2-ingress
-  annotations:
-    nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
+  name: pve2
 spec:
-  ingressClassName: internal
-  tls:
-    - hosts:
-        - "pve2.${SECRET_DOMAIN}"
+  parentRefs:
+    - name: internal
+      namespace: network
+  hostnames:
+    - "pve2.${SECRET_DOMAIN}"
   rules:
-    - host: "pve2.${SECRET_DOMAIN}"
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: pve2-endpoint
-                port:
-                  name: https
+    - timeouts:
+        request: 0s
+      backendRefs:
+        - name: gateway-backend-proxy
+          namespace: network
+          port: 8080
 ---
 apiVersion: discovery.k8s.io/v1
 kind: EndpointSlice
@@ -132,28 +122,23 @@ spec:
       targetPort: 8006
       protocol: TCP
 ---
-apiVersion: networking.k8s.io/v1
-kind: Ingress
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
 metadata:
-  name: pve3-ingress
-  annotations:
-    nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
+  name: pve3
 spec:
-  ingressClassName: internal
-  tls:
-    - hosts:
-        - "pve3.${SECRET_DOMAIN}"
+  parentRefs:
+    - name: internal
+      namespace: network
+  hostnames:
+    - "pve3.${SECRET_DOMAIN}"
   rules:
-    - host: "pve3.${SECRET_DOMAIN}"
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: pve3-endpoint
-                port:
-                  name: https
+    - timeouts:
+        request: 0s
+      backendRefs:
+        - name: gateway-backend-proxy
+          namespace: network
+          port: 8080
 ---
 apiVersion: discovery.k8s.io/v1
 kind: EndpointSlice
@@ -184,28 +169,23 @@ spec:
       targetPort: 8006
       protocol: TCP
 ---
-apiVersion: networking.k8s.io/v1
-kind: Ingress
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
 metadata:
-  name: pve4-ingress
-  annotations:
-    nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
+  name: pve4
 spec:
-  ingressClassName: internal
-  tls:
-    - hosts:
-        - "pve4.${SECRET_DOMAIN}"
+  parentRefs:
+    - name: internal
+      namespace: network
+  hostnames:
+    - "pve4.${SECRET_DOMAIN}"
   rules:
-    - host: "pve4.${SECRET_DOMAIN}"
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: pve4-endpoint
-                port:
-                  name: https
+    - timeouts:
+        request: 0s
+      backendRefs:
+        - name: gateway-backend-proxy
+          namespace: network
+          port: 8080
 ---
 apiVersion: discovery.k8s.io/v1
 kind: EndpointSlice
@@ -236,26 +216,22 @@ spec:
       targetPort: 80
       protocol: TCP
 ---
-apiVersion: networking.k8s.io/v1
-kind: Ingress
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
 metadata:
-  name: dellomv-ingress
+  name: dellomv
 spec:
-  ingressClassName: internal
-  tls:
-    - hosts:
-        - "dellomv.${SECRET_DOMAIN}"
+  parentRefs:
+    - name: internal
+      namespace: network
+  hostnames:
+    - "dellomv.${SECRET_DOMAIN}"
   rules:
-    - host: "dellomv.${SECRET_DOMAIN}"
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: dellomv-endpoint
-                port:
-                  name: http
+    - timeouts:
+        request: 0s
+      backendRefs:
+        - name: dellomv-endpoint
+          port: 80
 ---
 apiVersion: discovery.k8s.io/v1
 kind: EndpointSlice
@@ -286,23 +262,19 @@ spec:
       targetPort: 80
       protocol: TCP
 ---
-apiVersion: networking.k8s.io/v1
-kind: Ingress
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
 metadata:
-  name: omvbak-ingress
+  name: omvbak
 spec:
-  ingressClassName: internal
-  tls:
-    - hosts:
-        - "omvbak.${SECRET_DOMAIN}"
+  parentRefs:
+    - name: internal
+      namespace: network
+  hostnames:
+    - "omvbak.${SECRET_DOMAIN}"
   rules:
-    - host: "omvbak.${SECRET_DOMAIN}"
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: omvbak-endpoint
-                port:
-                  name: http
+    - timeouts:
+        request: 0s
+      backendRefs:
+        - name: omvbak-endpoint
+          port: 80

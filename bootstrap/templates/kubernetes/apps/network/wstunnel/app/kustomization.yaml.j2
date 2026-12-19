@@ -5,7 +5,7 @@ resources:
   - ./deployment.yaml
   #% set access = wstunnel_access | default({}, true) %#
   #% if access.required is sameas false %#
-  - ./ingress.yaml
+  - ./httproute.yaml
   #% endif %#
   - ./networkpolicy.yaml
   - ./restrictions.yaml

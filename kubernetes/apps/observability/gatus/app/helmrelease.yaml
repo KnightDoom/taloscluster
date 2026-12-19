@@ -68,16 +68,21 @@ spec:
         ports:
           http:
             port: 8080
-    ingress:
+    route:
       app:
-        className: internal
-        hosts:
-          - host: "gatus.${SECRET_DOMAIN}"
-            paths:
-              - path: /
-                service:
-                  identifier: app
-                  port: http
+        parentRefs:
+          - name: internal
+            namespace: network
+        hostnames:
+          - gatus.${SECRET_DOMAIN}
+        rules:
+          - matches:
+              - path:
+                  type: PathPrefix
+                  value: /
+            backendRefs:
+              - identifier: app
+                port: http
     persistence:
       config:
         type: projected

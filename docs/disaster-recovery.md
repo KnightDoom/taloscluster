@@ -85,6 +85,8 @@ This restores the Kubernetes API to the snapshot's point in time. Use the origin
 
 ## Verify before cutover
 
+For clusters using Cilium Gateway API, verify the Gateways, route status, and public and split DNS before redirecting clients. [Gateway API checks](gateway-api.md#verify-the-cutover)
+
 - Verify node and API health, the expected Git source and revision, Flux readiness and previously suspended resources.
 - Check Longhorn volume health, PVC bindings, free space, backup target and at least one newly completed backup after recovery.
 - Test a read and an approved write for restored applications. Validate application version, database contents and recoverable time, DNS, TLS and login.
