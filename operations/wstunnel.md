@@ -73,6 +73,10 @@ are rejected in both modes.
 
 ## Identify tunnel traffic
 
+Kubernetes checks the TCP listener during startup, then runs a liveness probe
+every 60 seconds. Three consecutive liveness failures restart the container.
+wstunnel filters routine TCP accept messages and keeps tunnel events and warnings.
+
 The client carries WireGuard datagrams over WebSocket on TCP 443. The Ingress
 also uses TCP to reach the wstunnel Service on port 8080. In token-free mode, a
 WebSocket upgrade can reach the relay without a service token and WireGuard peer
