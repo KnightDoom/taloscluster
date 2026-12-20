@@ -50,23 +50,6 @@ spec:
         prometheus:
           serviceMonitor:
             enabled: true
-      ingress:
-        enabled: true
-        ingressClassName: external
-        annotations:
-          external-dns.kubernetes.io/target: "external.${SECRET_DOMAIN}"
-          # gethomepage.dev/enabled: "true"
-          # gethomepage.dev/icon: authentik.png
-          # gethomepage.dev/name: Authentik
-          # gethomepage.dev/group: Infrastructure
-          # gethomepage.dev/app: authentik
-          # gethomepage.dev/description: OIDC User Management
-          # gethomepage.dev/widget.type: authentik
-          # gethomepage.dev/widget.url: http://authentik-server.security
-          # gethomepage.dev/widget.key: "{{HOMEPAGE_VAR_AUTHENTIK_TOKEN}}"
-        hosts:
-          - sso.${SECRET_DOMAIN}
-        https: false
       volumes:
         - name: authentik-media
           persistentVolumeClaim:
@@ -79,41 +62,59 @@ spec:
         enabled: true
         minReplicas: 2
 ---
-apiVersion: networking.k8s.io/v1
-kind: Ingress
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
 metadata:
-  name: sso-internal-ingress
+  name: sso
 spec:
-  ingressClassName: internal
+  parentRefs:
+    - name: external
+      namespace: network
+  hostnames:
+    - sso.${SECRET_DOMAIN}
   rules:
-  - host: authentik.${SECRET_DOMAIN}
-    http:
-      paths:
-      - backend:
-          service:
-            name: authentik-server
-            port:
-              number: 80
-        path: /
-        pathType: Prefix
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: authentik-server
+          port: 80
 ---
-apiVersion: networking.k8s.io/v1
-kind: Ingress
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
 metadata:
-  name: sso2-external-ingress
-  annotations:
-    external-dns.kubernetes.io/target: "external.${SECRET_DOMAIN}"
+  name: sso-internal
 spec:
-  ingressClassName: external
+  parentRefs:
+    - name: internal
+      namespace: network
+  hostnames:
+    - authentik.${SECRET_DOMAIN}
   rules:
-  - host: sso2.${SECRET_DOMAIN}
-    http:
-      paths:
-      - backend:
-          service:
-            name: ak-outpost-auth-knightd
-            port:
-              number: 9000
-        path: /outpost.goauthentik.io
-        pathType: Prefix
-
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: authentik-server
+          port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: sso2-external
+spec:
+  parentRefs:
+    - name: external
+      namespace: network
+  hostnames:
+    - sso2.${SECRET_DOMAIN}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /outpost.goauthentik.io
+      backendRefs:
+        - name: ak-outpost-auth-knightd
+          port: 9000

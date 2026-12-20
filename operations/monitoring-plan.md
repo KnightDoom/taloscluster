@@ -15,7 +15,7 @@
 
 See the [Gatus setup guide](gatus/README.md) for the manifests and alert verification.
 
-Deploy Gatus in `observability` with a private HTTPS ingress at the proposed `gatus.${SECRET_DOMAIN}`. Store endpoints and alert thresholds in Git. Reuse the media health metrics that Prometheus already scrapes from Exportarr. Use the existing in-cluster service DNS for media apps and verify that the Gatus pod can reach the LAN addresses for external services. Gatus can publish incidents and recoveries to Apprise with a custom HTTP provider. It can also accept explicit health results from a sender that implements its external-endpoint API. [Self-hosted Gatus](https://github.com/TwiN/gatus#configuration) · [Custom alerts](https://github.com/TwiN/gatus#configuring-custom-alerts) · [External endpoints](https://github.com/TwiN/gatus#external-endpoints)
+Deploy Gatus in `observability` with a private HTTPS route at the proposed `gatus.${SECRET_DOMAIN}`. Store endpoints and alert thresholds in Git. Reuse the media health metrics that Prometheus already scrapes from Exportarr. Use the existing in-cluster service DNS for media apps and verify that the Gatus pod can reach the LAN addresses for external services. Gatus can publish incidents and recoveries to Apprise with a custom HTTP provider. It can also accept explicit health results from a sender that implements its external-endpoint API. [Self-hosted Gatus](https://github.com/TwiN/gatus#configuration) · [Custom alerts](https://github.com/TwiN/gatus#configuring-custom-alerts) · [External endpoints](https://github.com/TwiN/gatus#external-endpoints)
 
 | Targets | Check |
 | --- | --- |
@@ -59,11 +59,11 @@ Deploy the Beszel hub in the cluster and its agents on the Proxmox and OMV machi
 
 ## Stage 6 · Homepage
 
-Deploy Homepage through Flux with an internal HTTPS ingress at the proposed `homepage.${SECRET_DOMAIN}`, protected by Authentik. Store the dashboard configuration in Git. Use a read-only Kubernetes service account restricted to discovery and metrics. Store API credentials in Secrets and keep them out of ingress annotations. [Homepage installation](https://gethomepage.dev/installation/) · [Kubernetes discovery](https://gethomepage.dev/configs/kubernetes/)
+Deploy Homepage through Flux with an internal HTTPS route at the proposed `homepage.${SECRET_DOMAIN}`, protected by Authentik. Store the dashboard configuration in Git. Use a read-only Kubernetes service account restricted to discovery and metrics. Store API credentials in Secrets and keep them out of ingress annotations. [Homepage installation](https://gethomepage.dev/installation/) · [Kubernetes discovery](https://gethomepage.dev/configs/kubernetes/)
 
 | Dashboard section | What to show | Data source |
 | --- | --- | --- |
-| App launcher | One entry for every user-facing ingress. Group by function and check that internal and external links point to the intended hostnames. Add direct bookmarks for Proxmox, OMV and Home Assistant. | Homepage ingress discovery with `gethomepage.dev/` annotations and static bookmarks. |
+| App launcher | One entry for every user-facing HTTPRoute. Group by function and check that internal and external links point to the intended hostnames. Add direct bookmarks for Proxmox, OMV and Home Assistant. | Homepage HTTPRoute discovery with `gethomepage.dev/` annotations and static bookmarks. |
 | CPU and memory | Current utilization for `talos0`, `talos1`, `talos2`, and key pods such as Plex and the *arr apps. Show CPU and memory for the external hosts as well. | Kubernetes Metrics Server for Talos and pod utilization, Beszel for Proxmox and OMV. [Kubernetes widget](https://gethomepage.dev/widgets/info/kubernetes/) |
 | Storage capacity | Free space on each Talos `/var` filesystem, Longhorn disk and PVC usage, and OMV filesystem capacity. | Existing Prometheus series for Talos and Longhorn, Beszel for host filesystems. [Prometheus metric widget](https://gethomepage.dev/widgets/services/prometheusmetric/) |
 | SMART and temperature | One row per visible physical drive with hostname, drive ID, SMART state, disk temperature and last sample. Show host sensor temperatures separately. | Stage 4 Beszel and host SMART data through a read-only summary consumed by Homepage's Custom API widget. [Beszel SMART monitoring](https://beszel.dev/guide/smart-data) · [Homepage Custom API widget](https://gethomepage.dev/widgets/services/customapi/) |
@@ -79,7 +79,7 @@ Use the Stage 4 `media-alerts` saved configuration and ntfy topic for selected *
 
 ### Rollout checks
 
-1. Verify sign-in and compare the Homepage links with the live ingress inventory. Add missing annotations and remove duplicate links for services with more than one ingress.
+1. Verify sign-in and compare the Homepage links with the live HTTPRoute inventory. Add missing annotations and remove duplicate links for services with more than one route.
 2. Compare CPU, memory, network rates, capacity, SMART and temperatures with their source dashboards. Confirm missing or stale SMART data shows **Unknown**.
 3. Verify an active Plex stream appears in Homepage with its playback mode, and validate a Plex or *arr update against the Renovate dashboard.
 4. Send a test *arr alert through Apprise. Verify it reaches the ntfy subscription and appears in Homepage. Check that the Gatus and Healthchecks widgets show both healthy and failed test checks.

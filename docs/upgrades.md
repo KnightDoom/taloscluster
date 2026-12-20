@@ -109,7 +109,7 @@ treat a Kubernetes downgrade as the recovery plan.
 ## Verify and recover
 
 Check all node versions and readiness, Talos health, Flux reconciliation, DNS,
-ingress, storage health, and GPU workloads. Generate updated local machine
+Gateway routes, storage health, and GPU workloads. Generate updated local machine
 configuration when needed with `mise exec -- task talos:generate-config`; inspect
 configuration changes before applying them to upgraded nodes.
 

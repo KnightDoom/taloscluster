@@ -1,14 +1,13 @@
 #!/bin/bash
 
-# Define the AppsDirectory variable
-AppsDirectory="$TC/bootstrap/templates/kubernetes/apps/"
+RepoRoot="${TC:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)}"
+AppsDirectory="$RepoRoot/bootstrap/templates/kubernetes/apps"
 SelectedNamespace=""
 AppName=""
 ChartName="app-template"  # Default ChartName
 RepoName="bjw-s"          # Default RepoName
 
-# Variables to track if user wants Ingress or Secrets templates
-ingress_required="no"
+route_required="no"
 secrets_required="no"
 OCI="no"
 RepoUrl=""
@@ -24,7 +23,7 @@ ask_for_chart_and_repo() {
     RepoName="${input_reponame:-$RepoName}"
 
     # Check if the $RepoName.yaml.j2 file exists
-    repo_file="/home/knightdoom/control/taloscluster/bootstrap/templates/kubernetes/flux/repositories/helm/$RepoName.yaml.j2"
+    repo_file="$RepoRoot/bootstrap/templates/kubernetes/flux/repositories/helm/$RepoName.yaml.j2"
     if [ ! -f "$repo_file" ]; then
         echo "$RepoName.yaml.j2 does not exist."
 
@@ -52,7 +51,7 @@ EOF
         echo "$RepoName.yaml.j2 file created."
 
         # Append the new repository to kustomization.yaml.j2 if the file doesn't already have it
-        kustomization_file="/home/knightdoom/control/taloscluster/bootstrap/templates/kubernetes/flux/repositories/helm/kustomization.yaml.j2"
+        kustomization_file="$RepoRoot/bootstrap/templates/kubernetes/flux/repositories/helm/kustomization.yaml.j2"
         if ! grep -q "$RepoName.yaml" "$kustomization_file"; then
             echo "Appending repository reference to $kustomization_file"
             echo "  - ./$RepoName.yaml" >> "$kustomization_file"
@@ -289,24 +288,6 @@ spec:
         ports:
           http:
             port: *port
-    ingress:
-      app:
-        className: internal
-        #annotations:
-        #  nginx.ingress.kubernetes.io/app-root: /$AppName
-        #  external-dns.kubernetes.io/target: "external.\${SECRET_DOMAIN}"
-        #  nginx.ingress.kubernetes.io/auth-url: "http://ak-outpost-auth-knightd.authentik.svc.cluster.local:9000/outpost.goauthentik.io/auth/nginx"
-        #  nginx.ingress.kubernetes.io/auth-signin: "https://sso2.\${SECRET_DOMAIN}/outpost.goauthentik.io/start?rd=$scheme://$http_host$escaped_request_uri"
-        #  nginx.ingress.kubernetes.io/auth-response-headers: "Set-Cookie,X-authentik-username,X-authentik-groups,X-authentik-entitlements,X-authentik-email,X-authentik-name,X-authentik-uid"
-        #  nginx.ingress.kubernetes.io/auth-snippet: |
-        #  proxy_set_header X-Forwarded-Host $http_host;
-        hosts:
-          - host: "{{ .Release.Name }}.${SECRET_DOMAIN}"
-            paths:
-              - path: /
-                service:
-                  identifier: app
-                  port: http
     persistence:
       config:
         existingClaim: $AppName
@@ -332,34 +313,32 @@ spec:
 EOF
     echo "helmrelease.yaml.j2 file created."
 
-    # Ask the user if they require a separate Ingress template
-    read -p "Do you require a separate ingress template? (yes/no): " ingress_required
-    if [[ "$ingress_required" == "yes" ]]; then
-        echo "Creating ingress.yaml.j2 file in $app_subdir"
-        cat > "$app_subdir/ingress.yaml.j2" <<EOF
+    read -r -p "Create an HTTPRoute? (yes/no): " route_required
+    if [[ "$route_required" == "yes" ]]; then
+        read -r -p "Gateway (internal/external, default internal): " Gateway
+        Gateway="${Gateway:-internal}"
+        while [[ "$Gateway" != "internal" && "$Gateway" != "external" ]]; do
+            read -r -p "Enter internal or external: " Gateway || return 1
+        done
+
+        cat > "$app_subdir/httproute.yaml.j2" <<EOF
 ---
-apiVersion: networking.k8s.io/v1
-kind: Ingress
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
 metadata:
-  name: $AppName-ingress
-  namespace: $SelectedNamespace
-  #annotations:
-    #external-dns.kubernetes.io/target: "$AppName.\$\{SECRET_DOMAIN\}"
+  name: $AppName
 spec:
-  ingressClassName: internal #external or internal
+  parentRefs:
+    - name: $Gateway
+      namespace: network
+  hostnames:
+    - "$AppName.\${SECRET_DOMAIN}"
   rules:
-    - host: "$AppName.\$\{SECRET_DOMAIN}"
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: $AppName #May need to change this
-                port:
-                  number: 80
+    - backendRefs:
+        - name: $AppName
+          port: $PortNum
 EOF
-        echo "ingress.yaml.j2 file created."
+        echo "httproute.yaml.j2 file created."
     fi
 
     # Ask the user if they require a Secrets template
@@ -414,8 +393,7 @@ EOF
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  # Include ingress.yaml only if required
-  $(if [[ "$ingress_required" == "yes" ]]; then echo "- ./ingress.yaml"; fi)
+  $(if [[ "$route_required" == "yes" ]]; then echo "- ./httproute.yaml"; fi)
   # Include secret.sops.yaml only if required
   $(if [[ "$secrets_required" == "yes" ]]; then echo "- ./secret.sops.yaml"; fi)
   - ./helmrelease.yaml
