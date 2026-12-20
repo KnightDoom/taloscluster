@@ -51,11 +51,17 @@ Confirm that both Gateways report `Programmed=True` and that representative
 routes report `Accepted=True` and `ResolvedRefs=True`. Check an internal hostname
 through the LAN resolver and an external hostname through public DNS. Verify
 the public CNAME reaches Cloudflare Tunnel and that a private route is absent
-from public DNS. Test Authentik sign-in and service-worker files for Tasks, the
+from public DNS. Verify that the old TLS routes for Proxmox, OMV, Plaid,
+and the token-free wstunnel path return HTTP 308 on the Gateway's HTTP listener. Test Authentik sign-in and service-worker files for Tasks, the
 LLM sign-in, an authenticated Proxmox session, Plex streaming, large Immich
 uploads, and both webhook endpoints. The small backend proxy behind the
 Gateways preserves Authentik and the HTTPS connections to the Proxmox endpoints.
 Test a WebSocket upgrade and a WireGuard handshake if the wstunnel route is enabled.
+
+For Plex, verify a WebSocket upgrade at `/:/websockets/notifications` and a
+stream request. The Gateway terminates client TLS. The proxy uses HTTPS for
+standard requests to Plex and uses the local HTTP hop for `/library/streams`,
+where it clears the `Range` header for the existing stream workaround.
 
 If an old Ingress remains because its app Kustomization has pruning disabled,
 confirm that its HTTPRoute is serving the hostname before removing the old

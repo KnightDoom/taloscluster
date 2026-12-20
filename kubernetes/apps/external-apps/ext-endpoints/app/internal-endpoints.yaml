@@ -36,6 +36,7 @@ spec:
   parentRefs:
     - name: internal
       namespace: network
+      sectionName: https
   hostnames:
     - "pve1.${SECRET_DOMAIN}"
   rules:
@@ -83,6 +84,7 @@ spec:
   parentRefs:
     - name: internal
       namespace: network
+      sectionName: https
   hostnames:
     - "pve2.${SECRET_DOMAIN}"
   rules:
@@ -130,6 +132,7 @@ spec:
   parentRefs:
     - name: internal
       namespace: network
+      sectionName: https
   hostnames:
     - "pve3.${SECRET_DOMAIN}"
   rules:
@@ -177,6 +180,7 @@ spec:
   parentRefs:
     - name: internal
       namespace: network
+      sectionName: https
   hostnames:
     - "pve4.${SECRET_DOMAIN}"
   rules:
@@ -224,6 +228,7 @@ spec:
   parentRefs:
     - name: internal
       namespace: network
+      sectionName: https
   hostnames:
     - "dellomv.${SECRET_DOMAIN}"
   rules:
@@ -270,6 +275,7 @@ spec:
   parentRefs:
     - name: internal
       namespace: network
+      sectionName: https
   hostnames:
     - "omvbak.${SECRET_DOMAIN}"
   rules:
@@ -278,3 +284,26 @@ spec:
       backendRefs:
         - name: omvbak-endpoint
           port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: lan-endpoints-https-redirect
+spec:
+  parentRefs:
+    - name: internal
+      namespace: network
+      sectionName: http
+  hostnames:
+    - "pve1.${SECRET_DOMAIN}"
+    - "pve2.${SECRET_DOMAIN}"
+    - "pve3.${SECRET_DOMAIN}"
+    - "pve4.${SECRET_DOMAIN}"
+    - "dellomv.${SECRET_DOMAIN}"
+    - "omvbak.${SECRET_DOMAIN}"
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 308
