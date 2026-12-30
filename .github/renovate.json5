@@ -333,6 +333,18 @@
   customManagers: [
     {
       customType: 'regex',
+      description: 'Update the shared Exportarr sidecar image',
+      managerFilePatterns: [
+        '/(^|/)bootstrap/templates/kubernetes/apps/media/exportarr/sidecar\\.partial\\.yaml\\.j2$/',
+      ],
+      matchStrings: [
+        'repository: (?<depName>ghcr\\.io/onedr0p/exportarr)\\s+tag: (?<currentValue>[^\\s@]+)@(?<currentDigest>sha256:[a-f0-9]+)',
+      ],
+      datasourceTemplate: 'docker',
+      versioningTemplate: 'docker',
+    },
+    {
+      customType: 'regex',
       description: [
         'Process custom dependencies',
       ],

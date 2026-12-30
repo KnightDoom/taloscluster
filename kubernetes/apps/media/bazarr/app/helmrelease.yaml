@@ -109,7 +109,7 @@ spec:
         controller: bazarr
         ports:
           metrics:
-            port: *exportarrPort
+            port: 7879
     ingress:
       app:
         className: internal
