@@ -9,7 +9,7 @@ spec:
     labels:
       crunchy-userinit.drummyfloyd.github.com/enabled: "true"
       crunchy-userinit.drummyfloyd.github.com/superuser: &superuser "postgres"
-  postgresVersion: 16
+  postgresVersion: 18
   monitoring:
     pgmonitor:
       exporter:

@@ -129,7 +129,9 @@ snapshot and capture its catalog again.
 
 Start with the [disaster recovery guide](disaster-recovery.md#rebuild-from-git-and-data-backups) and the [Talos and Flux bootstrap instructions](fresh-server.md#empty-talos-cluster).
 Recover your private `config.yaml`, SOPS age key, and Git and secret-store access.
-Use the PostgreSQL major version in the backup. This cluster uses PostgreSQL 16.
+Use the PostgreSQL major version in the backup. The production manifest targets
+PostgreSQL 18. Restore pre-upgrade PostgreSQL 16 backups into a PostgreSQL 16
+cluster.
 
 ### 1. Bootstrap with an empty-database start blocked
 
