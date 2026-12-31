@@ -54,4 +54,21 @@ When service tokens are required, add `--http-headers-file /path/to/access-heade
 Set the WireGuard peer endpoint to `127.0.0.1:51823`. For a full-tunnel peer,
 route wstunnel's outer connection via the client's ordinary network. Test a
 WireGuard handshake, traffic after an idle period, and reconnect from the
-restricted network. When Access is required, check that the upgrade fails without a token. In both modes, verify that TCP forwarding, reverse tunnels, and alternate destinations are rejected.
+restricted network. Check that the upgrade rejects missing tokens when Access
+is required, and that TCP forwarding, reverse tunnels, and other destinations
+are rejected in both modes.
+
+
+## Identify tunnel traffic
+
+Kubernetes checks the TCP listener during startup, then runs a liveness probe
+every 60 seconds. Three consecutive liveness failures restart the container.
+wstunnel filters routine TCP accept messages and keeps tunnel events and warnings.
+
+The client carries WireGuard datagrams over WebSocket on TCP 443. The Ingress
+also uses TCP to reach the wstunnel Service on port 8080. In token-free mode, a
+WebSocket upgrade can reach the relay without a service token and WireGuard peer
+keys authenticate VPN traffic. An HTTP `101` shows that the WebSocket was
+upgraded. Check the WireGuard peer's last handshake to verify VPN access. The
+wstunnel pod's only permitted backend destination is UDP 51823 on the configured
+WireGuard host.

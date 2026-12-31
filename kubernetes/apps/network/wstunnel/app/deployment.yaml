@@ -30,13 +30,24 @@ spec:
             - --restrict-config
             - /etc/wstunnel/restrictions.yaml
             - ws://0.0.0.0:8080
+          env:
+            # Keep tunnel events and warnings while filtering routine TCP accepts.
+            - name: RUST_LOG
+              value: "info,wstunnel::tunnel::server::server=warn,wstunnel::tunnel::server::server[tunnel]=info"
           ports:
             - name: http
               containerPort: 8080
               protocol: TCP
-          readinessProbe:
+          startupProbe:
             tcpSocket:
               port: http
+            periodSeconds: 10
+            failureThreshold: 6
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 60
+            failureThreshold: 3
           resources:
             requests:
               cpu: 10m

@@ -41,7 +41,7 @@ spec:
           app:
             image:
               repository: ghcr.io/imputnet/cobalt
-              tag: 11@sha256:59dc9bc86312105d621f678fd917e51a8436e5e2afdce388795760c6be44617f
+              tag: 11@sha256:99bb45aa6c874efbd1c7f8c75cb070b90f04c7c43010cac31d4e301f784dee88
             env:
               # RADARR__APP__INSTANCENAME: Radarr
               # RADARR__APP__THEME: dark
