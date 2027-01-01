@@ -5,6 +5,7 @@ metadata:
   name: immich
 spec:
   interval: 30m
+  timeout: 15m
   chart:
     spec:
       chart: app-template
@@ -19,7 +20,8 @@ spec:
   upgrade:
     cleanupOnFail: true
     remediation:
-      retries: 3
+      retries: 0
+      remediateLastFailure: false
 #  valuesFrom:
 #   - kind: ConfigMap
 #     name: immich-helm-values
@@ -58,13 +60,22 @@ spec:
               - secretRef:
                   name: immich-db-secret
             probes:
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: &ping
+                    path: /api/server/ping
+                    port: *port
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  # Vector reindexing can delay the API listener.
+                  failureThreshold: 54
               liveness: &probes
                 enabled: true
                 custom: true
                 spec:
-                  httpGet:
-                    path: /server-info/ping
-                    port: *port
+                  httpGet: *ping
                   initialDelaySeconds: 15
                   periodSeconds: 10
                   timeoutSeconds: 10
@@ -128,6 +139,10 @@ spec:
           # - path: /scripts/pushover-notifier.sh
             # subPath: pushover-notifier.sh
             # readOnly: true
+      cache:
+        type: emptyDir
+        globalMounts:
+          - path: /cache
       tmp:
         type: emptyDir
         globalMounts:
