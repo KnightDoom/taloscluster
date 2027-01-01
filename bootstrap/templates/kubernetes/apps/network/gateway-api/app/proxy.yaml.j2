@@ -1,4 +1,5 @@
 ---
+# Shared NGINX backend for Authentik checks and HTTPS proxying to LAN services.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -22,6 +23,7 @@ spec:
       containers:
         - name: nginx
           image: ghcr.io/nginx/nginx-unprivileged:1.31.11-alpine
+          # Load the NGINX JavaScript module to encode Authentik return URLs.
           command: [nginx]
           args:
             - -g
@@ -29,6 +31,7 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+          # Mark the pod ready once NGINX accepts connections on its HTTP port.
           readinessProbe:
             tcpSocket:
               port: http
@@ -43,6 +46,7 @@ spec:
               memory: 16Mi
             limits:
               memory: 64Mi
+          # Mount the generated config and give NGINX a writable runtime directory.
           volumeMounts:
             - name: config
               mountPath: /etc/nginx/conf.d
@@ -56,6 +60,7 @@ spec:
         - name: tmp
           emptyDir: {}
 ---
+# Routes forward to this in-cluster Service on port 8080.
 apiVersion: v1
 kind: Service
 metadata:
@@ -68,6 +73,7 @@ spec:
       port: 8080
       targetPort: http
 ---
+# Allow traffic from Cilium's ingress identity to reach the proxy pods.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -83,6 +89,7 @@ spec:
             - port: "8080"
               protocol: TCP
 ---
+# Allow HTTPRoutes in external-apps to reference this Service across namespaces.
 apiVersion: gateway.networking.k8s.io/v1
 kind: ReferenceGrant
 metadata:
@@ -97,6 +104,7 @@ spec:
       kind: Service
       name: gateway-backend-proxy
 ---
+# Send the public LLM and Tasks hostnames to their NGINX virtual hosts.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -108,6 +116,7 @@ spec:
     - "llm.${SECRET_DOMAIN}"
     - "tasks.${SECRET_DOMAIN}"
   rules:
+    # Disable the Gateway request timeout for long-running responses.
     - timeouts:
         request: 0s
       backendRefs:

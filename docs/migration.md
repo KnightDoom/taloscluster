@@ -35,3 +35,53 @@ Make one change at a time. Record source and destination identities, a tested re
 2. Quiesce writes at the agreed cutover point, record the backup ID and time, and restore into distinct claims or the isolated destination. Use an app-specific restore when consistency requires it. [Longhorn restore](disaster-recovery.md#recover-a-longhorn-volume-or-a-database) · [PostgreSQL recovery](postgres-recovery.md)
 3. Check reads and application data before switching Gateway routes or DNS. Follow with an expected write, authentication, backup completion, and notification verification. Keep the previous writer disabled during verification.
 4. Restore traffic to the old instance only when any destination writes have been preserved or deliberately reconciled. Update Git and the backup schedule for the new location.
+
+## Upgrade External Secrets Operator from 2.15 to 3.0
+
+PR #1251 changes the Helm chart from 2.15.0 to 3.0.0. Flux tracks `main`, so merging starts the rollout on the next reconciliation. Complete the preflight and verify the recovery point before merging. [External Secrets 3.0 migration guide](https://external-secrets.io/latest/guides/migration-3.0/)
+
+### Preflight
+
+1. Check each of the four affected CRDs while 2.15.0 is still installed. Each must have `v1` as its served and storage version, with `["v1"]` in `status.storedVersions`. The cluster met these conditions during review. If this changes, resolve the legacy API usage and any stored objects on 2.x using the upstream migration guide.
+
+   ```sh
+   for kind in externalsecrets clusterexternalsecrets secretstores clustersecretstores; do
+     mise exec -- kubectl get crd "$kind.external-secrets.io" \
+       -o jsonpath='{.metadata.name}{"\t"}{range .spec.versions[*]}{.name}{" served="}{.served}{" storage="}{.storage}{" "}{end}{"\t"}{.status.storedVersions}{"\n"}'
+   done
+   ```
+
+2. Record the installed release, Flux source revision, store readiness and ExternalSecret refresh times. The review baseline was four Ready ClusterSecretStores and 24 Ready ExternalSecrets. Active syncs used `bitwarden-fields`, `bitwarden-notes`, and `crunchy-pgo-secrets`. The Kubernetes provider uses service-account authentication.
+
+   ```sh
+   mise exec -- flux get helmreleases -n kube-system
+   mise exec -- flux get sources git -n flux-system
+   mise exec -- kubectl get clustersecretstores
+   mise exec -- kubectl get externalsecrets -A \
+     -o custom-columns='NAMESPACE:.metadata.namespace,NAME:.metadata.name,STORE:.spec.secretStoreRef.name,READY:.status.conditions[?(@.type=="Ready")].status,REFRESHED:.status.refreshTime'
+   ```
+
+3. Capture and verify a fresh [protected etcd snapshot](disaster-recovery.md#capture-an-etcd-snapshot). Confirm the latest `bitwarden-backup` job succeeded and its encrypted archive is available for recovery.
+
+   ```sh
+   mise exec -- kubectl -n kube-system get cronjob bitwarden-backup \
+     -o custom-columns='NAME:.metadata.name,LASTSUCCESS:.status.lastSuccessfulTime'
+   ```
+
+### Roll out and verify
+
+1. Record the UTC cutover time, merge the PR, and run `mise exec -- task kubernetes:reconcile`. Confirm Flux reports 3.0.0 and Ready for the `external-secrets` HelmRelease. Verify the controller, certificate controller, and webhook rollouts.
+
+   ```sh
+   mise exec -- kubectl -n kube-system get helmrelease external-secrets \
+     -o jsonpath='{.status.history[0].chartVersion}{"\t"}{.status.history[0].status}{"\n"}'
+   for deployment in external-secrets external-secrets-cert-controller external-secrets-webhook; do
+     mise exec -- kubectl -n kube-system rollout status "deployment/$deployment" --timeout=5m
+   done
+   ```
+
+2. Repeat the CRD and readiness checks. Require successful refreshes after cutover across all active stores, including a Bitwarden field, a Bitwarden note, and a Crunchy PostgreSQL credential. Some secrets refresh every hour, so confirm all 24 have a fresh timestamp before closing the window. Check application connectivity for the database-backed workloads without printing Secret contents.
+
+### Recover
+
+If the rollout or sync checks fail, revert the chart bump in Git and reconcile Flux. Verify 2.15.0 is deployed, the stores are Ready and secret refreshes resume. Keep the HelmRelease and its CRDs in place during recovery. Uninstalling the chart can delete its CRDs, the custom resources they hold, and the Secrets those resources own. If custom resources or Secrets were lost, use the protected recovery point and the [disaster recovery runbook](disaster-recovery.md). [External Secrets CRD lifecycle](https://external-secrets.io/latest/guides/preserve-crds-on-helm-uninstall/)

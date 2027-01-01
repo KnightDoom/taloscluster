@@ -1,20 +1,26 @@
 ---
+# Internal serves LAN clients. External receives traffic from Cloudflare Tunnel.
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
   name: internal
 spec:
+  # Cilium reconciles this Gateway and provisions its LoadBalancer Service.
   gatewayClassName: cilium
+  # Request the configured LAN IP address for this Gateway.
   addresses:
     - type: IPAddress
       value: "192.168.86.230"
   listeners:
+    # Port 80 serves HTTP. Routes can define redirects to HTTPS where needed.
     - name: http
       port: 80
       protocol: HTTP
+      # Apps in other namespaces can attach HTTPRoutes to this listener.
       allowedRoutes:
         namespaces:
           from: All
+    # Port 443 terminates TLS using the cert-manager wildcard certificate.
     - name: https
       port: 443
       protocol: HTTPS
@@ -22,30 +28,38 @@ spec:
         mode: Terminate
         certificateRefs:
           - name: "${SECRET_DOMAIN/./-}-production-tls"
+      # Apps in other namespaces can attach HTTPRoutes to this listener.
       allowedRoutes:
         namespaces:
           from: All
 ---
+# Internal serves LAN clients. External receives traffic from Cloudflare Tunnel.
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
   name: external
+  # ExternalDNS publishes public hostnames through the Cloudflare Tunnel target.
   labels:
     external-dns: public
   annotations:
     external-dns.kubernetes.io/target: "external.${SECRET_DOMAIN}"
 spec:
+  # Cilium reconciles this Gateway and provisions its LoadBalancer Service.
   gatewayClassName: cilium
+  # Request the configured LAN IP address for this Gateway.
   addresses:
     - type: IPAddress
       value: "192.168.86.231"
   listeners:
+    # Port 80 serves HTTP. Routes can define redirects to HTTPS where needed.
     - name: http
       port: 80
       protocol: HTTP
+      # Apps in other namespaces can attach HTTPRoutes to this listener.
       allowedRoutes:
         namespaces:
           from: All
+    # Port 443 terminates TLS using the cert-manager wildcard certificate.
     - name: https
       port: 443
       protocol: HTTPS
@@ -53,6 +67,7 @@ spec:
         mode: Terminate
         certificateRefs:
           - name: "${SECRET_DOMAIN/./-}-production-tls"
+      # Apps in other namespaces can attach HTTPRoutes to this listener.
       allowedRoutes:
         namespaces:
           from: All

@@ -1,23 +1,29 @@
+# Resolve variable-based upstreams through cluster DNS.
 resolver kube-dns.kube-system.svc.cluster.local valid=30s ipv6=off;
+# Send a Connection upgrade header for WebSockets.
 map $http_upgrade $gateway_connection {
     default upgrade;
     '' close;
 }
 
+# Recover the client scheme from the Gateway's forwarded header.
 map $http_x_forwarded_proto $gateway_scheme {
     https https;
     default http;
 }
 
+# Build the encoded return URL used when Authentik redirects the browser.
 js_import signin from /etc/nginx/conf.d/signin.js;
 js_set $return_url signin.returnUrl;
 
+# Reject hostnames without a configured virtual host.
 server {
     listen 8080 default_server;
     server_name _;
     return 404;
 }
 
+# Check Authentik before forwarding LLM requests to AnythingLLM.
 server {
     listen 8080;
     server_name llm.${SECRET_DOMAIN};
@@ -29,22 +35,26 @@ server {
     }
 }
 
+# Tasks serves selected public assets and checks Authentik for other paths.
 server {
     listen 8080;
     server_name tasks.${SECRET_DOMAIN};
     set $app tasks.cloud-apps.svc.cluster.local:8080;
     include /etc/nginx/conf.d/auth-server.inc;
 
+    # Forward the manifest and favicon paths directly to Tasks.
     location ~ ^/(manifest\.webmanifest|favicon\.ico)$ {
         include /etc/nginx/conf.d/upstream.inc;
         proxy_pass http://$app;
     }
 
+    # Forward these static paths without an Authentik check.
     location ~ ^/(assets|api/static|static|icons)(/|$) {
         include /etc/nginx/conf.d/upstream.inc;
         proxy_pass http://$app;
     }
 
+    # Fetch the scripts from /assets while keeping their public URLs at the root.
     location ~ ^/(registerSW\.js|sw\.js|workbox-[^/]+\.js)$ {
         include /etc/nginx/conf.d/upstream.inc;
         rewrite ^/(.*)$ /assets/$1 break;
@@ -57,6 +67,7 @@ server {
 }
 #% for name in ['pve1', 'pve2', 'pve3', 'pve4'] if name in (bootstrap_external_endpoints | default({})) %#
 
+# Forward this Proxmox hostname to its LAN endpoint over HTTPS.
 server {
     listen 8080;
     server_name #{ name }#.${SECRET_DOMAIN};
