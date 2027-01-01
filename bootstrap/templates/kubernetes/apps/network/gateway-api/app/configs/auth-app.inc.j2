@@ -1,0 +1,18 @@
+auth_request /_gateway_auth;
+error_page 401 = @gateway_signin;
+auth_request_set $auth_cookie $upstream_http_set_cookie;
+auth_request_set $auth_username $upstream_http_x_authentik_username;
+auth_request_set $auth_groups $upstream_http_x_authentik_groups;
+auth_request_set $auth_entitlements $upstream_http_x_authentik_entitlements;
+auth_request_set $auth_email $upstream_http_x_authentik_email;
+auth_request_set $auth_name $upstream_http_x_authentik_name;
+auth_request_set $auth_uid $upstream_http_x_authentik_uid;
+add_header Set-Cookie $auth_cookie always;
+include /etc/nginx/conf.d/upstream.inc;
+proxy_set_header X-authentik-username $auth_username;
+proxy_set_header X-authentik-groups $auth_groups;
+proxy_set_header X-authentik-entitlements $auth_entitlements;
+proxy_set_header X-authentik-email $auth_email;
+proxy_set_header X-authentik-name $auth_name;
+proxy_set_header X-authentik-uid $auth_uid;
+proxy_pass http://$app;

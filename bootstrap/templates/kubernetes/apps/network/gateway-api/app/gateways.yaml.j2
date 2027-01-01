@@ -1,0 +1,35 @@
+#% for name, vip in [('internal', bootstrap_cloudflare.ingress_vip), ('external', bootstrap_cloudflare.tunnel.ingress_vip)] %#
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: #{ name }#
+  #% if name == 'external' %#
+  labels:
+    external-dns: public
+  annotations:
+    external-dns.kubernetes.io/target: "external.${SECRET_DOMAIN}"
+  #% endif %#
+spec:
+  gatewayClassName: cilium
+  addresses:
+    - type: IPAddress
+      value: "#{ vip }#"
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: "${SECRET_DOMAIN/./-}-#{ 'production' if bootstrap_cloudflare.acme.production else 'staging' }#-tls"
+      allowedRoutes:
+        namespaces:
+          from: All
+#% endfor %#

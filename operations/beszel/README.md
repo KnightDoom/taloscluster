@@ -1,6 +1,6 @@
 # Stage 4C Beszel
 
-The hub runs on the internal ingress at `https://beszel.${SECRET_DOMAIN}`. Replace `${SECRET_DOMAIN}` locally with your cluster domain. Proxmox and OMV run native agents so the metrics describe the machines that own the disks.
+The hub runs behind the internal Gateway at `https://beszel.${SECRET_DOMAIN}`. Replace `${SECRET_DOMAIN}` locally with your cluster domain. Proxmox and OMV run native agents so the metrics describe the machines that own the disks.
 
 ## Verify storage and start the hub
 
@@ -12,12 +12,12 @@ mise exec -- kubectl -n observability get pvc beszel-data
 mise exec -- kubectl -n observability rollout status deployment/beszel
 ```
 
-Open the internal ingress. On a fresh hub, create the first administrator and sign in. For a restored hub, reuse the existing account. Keep access restricted to trusted networks. [Beszel hub installation](https://beszel.dev/guide/hub-installation)
+Open the internal HTTPS URL. On a fresh hub, create the first administrator and sign in. For a restored hub, reuse the existing account. Keep access restricted to trusted networks. [Beszel hub installation](https://beszel.dev/guide/hub-installation)
 
 ## Enroll Proxmox and OMV hosts
 
 1. In Beszel, choose **Add System**. Create one entry per physical host. Use the host's short name so notifications identify the machine. Enter its LAN address or hostname and leave the port at 45876 in the form. Copy the generated public key and per-system token privately.
-2. On each Proxmox or OMV host, confirm it can resolve and reach the hub's HTTPS ingress. Install `curl`, `smartmontools`, and the pinned Beszel agent as follows. Set `hub_url` to the real internal HTTPS URL. Paste that host's public key and token at the prompts. The token is stored in a protected host file. The installer checks the downloaded agent binary against the release checksums.
+2. On each Proxmox or OMV host, confirm it can resolve and reach the hub's HTTPS URL. Install `curl`, `smartmontools`, and the pinned Beszel agent as follows. Set `hub_url` to the real internal HTTPS URL. Paste that host's public key and token at the prompts. The token is stored in a protected host file. The installer checks the downloaded agent binary against the release checksums.
 
    ```bash
    sudo apt-get install curl smartmontools

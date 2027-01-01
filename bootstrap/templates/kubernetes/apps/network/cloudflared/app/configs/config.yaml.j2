@@ -7,7 +7,7 @@ ingress:
     #% set access = wstunnel_access | default({}, true) %#
     #% if access.required is sameas false %#
     path: "^/v1/events$"
-    service: https://ingress-nginx-external-controller.network.svc.cluster.local:443
+    service: https://cilium-gateway-external.network.svc.cluster.local:443
     originRequest:
       httpHostHeader: "wgt.${SECRET_DOMAIN}"
       http2Origin: false
@@ -29,13 +29,13 @@ ingress:
     service: http_status:404
     #% endif %#
   - hostname: "${SECRET_DOMAIN}"
-    service: https://ingress-nginx-external-controller.network.svc.cluster.local:443
+    service: https://cilium-gateway-external.network.svc.cluster.local:443
     #% if not bootstrap_cloudflare.acme.production %#
     originRequest:
       noTLSVerify: true
     #% endif %#
   - hostname: "*.${SECRET_DOMAIN}"
-    service: https://ingress-nginx-external-controller.network.svc.cluster.local:443
+    service: https://cilium-gateway-external.network.svc.cluster.local:443
     #% if not bootstrap_cloudflare.acme.production %#
     originRequest:
       noTLSVerify: true

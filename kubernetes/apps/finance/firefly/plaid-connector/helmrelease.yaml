@@ -176,36 +176,37 @@ spec:
         ports:
           http:
             port: *webhook-port
-    ingress:
+    route:
       admin:
-        className: internal
-        labels:
-          ingress-class: internal
-        annotations:
-          nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
-        hosts:
-          - host: firefly-plaid.${SECRET_DOMAIN}
-            paths:
-              - path: /
-                pathType: Prefix
-                service:
-                  identifier: admin
-                  port: http
+        parentRefs:
+          - name: internal
+            namespace: network
+            sectionName: https
+        hostnames:
+          - 'firefly-plaid.${SECRET_DOMAIN}'
+        rules:
+          - matches:
+              - path:
+                  type: PathPrefix
+                  value: /
+            backendRefs:
+              - identifier: admin
+                port: http
       webhook:
-        className: external
-        labels:
-          ingress-class: external
-        annotations:
-          external-dns.kubernetes.io/target: external.${SECRET_DOMAIN}
-          nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
-        hosts:
-          - host: firefly-plaid-hooks.${SECRET_DOMAIN}
-            paths:
-              - path: /webhooks/plaid
-                pathType: Exact
-                service:
-                  identifier: webhook
-                  port: http
+        parentRefs:
+          - name: external
+            namespace: network
+            sectionName: https
+        hostnames:
+          - 'firefly-plaid-hooks.${SECRET_DOMAIN}'
+        rules:
+          - matches:
+              - path:
+                  type: Exact
+                  value: /webhooks/plaid
+            backendRefs:
+              - identifier: webhook
+                port: http
     persistence:
       config:
         existingClaim: firefly-plaid-config

@@ -50,5 +50,5 @@ spec:
       #externalTrafficPolicy: Cluster
       externalTrafficPolicy: "Cluster"
 
-    watchedResources: ["Ingress", "Service"]
+    watchedResources: ["HTTPRoute", "Service"]
 

@@ -7,6 +7,8 @@ metadata:
 spec:
   interval: 30m
   path: ./kubernetes/apps
+  dependsOn:
+    - name: gateway-api-crds
   prune: true
   sourceRef:
     kind: GitRepository

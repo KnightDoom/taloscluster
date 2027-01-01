@@ -1,0 +1,72 @@
+resolver kube-dns.kube-system.svc.cluster.local valid=30s ipv6=off;
+map $http_upgrade $gateway_connection {
+    default upgrade;
+    '' close;
+}
+
+map $http_x_forwarded_proto $gateway_scheme {
+    https https;
+    default http;
+}
+
+js_import signin from /etc/nginx/conf.d/signin.js;
+js_set $return_url signin.returnUrl;
+
+server {
+    listen 8080 default_server;
+    server_name _;
+    return 404;
+}
+
+server {
+    listen 8080;
+    server_name llm.${SECRET_DOMAIN};
+    set $app anythingllm.cloud-apps.svc.cluster.local:3001;
+    include /etc/nginx/conf.d/auth-server.inc;
+
+    location / {
+        include /etc/nginx/conf.d/auth-app.inc;
+    }
+}
+
+server {
+    listen 8080;
+    server_name tasks.${SECRET_DOMAIN};
+    set $app tasks.cloud-apps.svc.cluster.local:8080;
+    include /etc/nginx/conf.d/auth-server.inc;
+
+    location ~ ^/(manifest\.webmanifest|favicon\.ico)$ {
+        include /etc/nginx/conf.d/upstream.inc;
+        proxy_pass http://$app;
+    }
+
+    location ~ ^/(assets|api/static|static|icons)(/|$) {
+        include /etc/nginx/conf.d/upstream.inc;
+        proxy_pass http://$app;
+    }
+
+    location ~ ^/(registerSW\.js|sw\.js|workbox-[^/]+\.js)$ {
+        include /etc/nginx/conf.d/upstream.inc;
+        rewrite ^/(.*)$ /assets/$1 break;
+        proxy_pass http://$app;
+    }
+
+    location / {
+        include /etc/nginx/conf.d/auth-app.inc;
+    }
+}
+#% for name in ['pve1', 'pve2', 'pve3', 'pve4'] if name in (bootstrap_external_endpoints | default({})) %#
+
+server {
+    listen 8080;
+    server_name #{ name }#.${SECRET_DOMAIN};
+    set $app #{ name }#-endpoint.external-apps.svc.cluster.local:8006;
+
+    location / {
+        include /etc/nginx/conf.d/upstream.inc;
+        # The LAN endpoint uses its existing Proxmox certificate.
+        proxy_ssl_server_name on;
+        proxy_pass https://$app;
+    }
+}
+#% endfor %#
