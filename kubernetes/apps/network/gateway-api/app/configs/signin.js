@@ -1,3 +1,4 @@
+// Encode the whole original URL as a single Authentik rd query parameter.
 function returnUrl(request) {
     return encodeURIComponent(
         request.variables.gateway_scheme + "://" +
