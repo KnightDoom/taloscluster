@@ -31,6 +31,36 @@ Check `node:talos_var_free_ratio` in Prometheus and the node's Kubernetes `DiskP
 
 Review the [Gateway API checks](gateway-api.md#verify-the-cutover) after changes to routing, certificates, or DNS.
 
+## Investigate Talos memory pressure and Longhorn restarts
+
+Prometheus records available node memory, memory pressure stall information (PSI), and pod memory working sets every 30 seconds. `TalosNodeMemoryStalls` alerts when full memory stalls exceed 5% over two minutes. `LonghornNodeDaemonSetRestarted` alerts on any observed container restart in the manager or CSI DaemonSet, grouped by DaemonSet and node. Both alerts use the existing Apprise route to `kubernetes-alerts`. [Notification history](notifications.md#run-the-local-history-subscriber)
+
+Open the Prometheus query UI through the control machine.
+
+```sh
+mise exec -- kubectl -n observability port-forward svc/kube-prometheus-stack-prometheus 9090:9090
+```
+
+At `http://localhost:9090/query`, set the evaluation time to the incident and compare these expressions. The top-pod query shows the highest sampled working sets in the five minutes leading up to that time.
+
+| Signal | PromQL |
+| --- | --- |
+| Available memory | `node_memory_MemAvailable_bytes{node="talos2"} / 1024^2` |
+| Full memory stalls | `node:talos_memory_full_stall_ratio:rate2m{node="talos2"}` |
+| Longhorn container restarts | `node_workload:longhorn_container_restarts:15m{node="talos2"}` |
+| Top pod working sets in MiB | `topk(10, max_over_time(pod_memory_working_set_bytes{node="talos2"}[5m]) / 1024^2)` |
+
+Compare timestamps and match the pod UID to the cgroup in the Talos OOM handler log. Replace `talos2` with the affected node.
+
+```sh
+mise exec -- kubectl -n longhorn-system get pods --field-selector spec.nodeName=talos2 \
+  -o custom-columns=NAME:.metadata.name,UID:.metadata.uid,QOS:.status.qosClass
+node_ip=$(mise exec -- kubectl get node talos2 -o 'jsonpath={.status.addresses[?(@.type=="InternalIP")].address}')
+mise exec -- talosctl -n "$node_ip" dmesg | rg 'runtime\.OOMController|oom-kill'
+```
+
+A matching `Sending SIGKILL to cgroup` entry confirms a Talos userspace OOM kill, which Kubernetes may report as exit 137 with reason `Error`. The pressure and working-set series help identify what was happening before the kill. A short spike can fall between working-set samples. Prometheus keeps up to two days of data on ephemeral storage, and the Talos log rotates, so capture the matching log lines when investigating a recurrence. [Talos OOM handler](https://docs.siderolabs.com/talos/v1.13/configure-your-talos-cluster/system-configuration/oom)
+
 ## Weekly and before maintenance
 
 - Check the most recent successful recurring jobs, backup size, retention, and recoverability on `backup-nfs`. Include pgBackRest's catalog and WAL archive coverage when PostgreSQL needs point-in-time recovery. Review the Longhorn backup, trim, and snapshot cleanup schedules against storage capacity and other maintenance windows. [PostgreSQL recovery](postgres-recovery.md)
