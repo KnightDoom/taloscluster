@@ -37,6 +37,8 @@ spec:
         - --collector.disable-defaults
         - --collector.filesystem
         - --collector.filesystem.mount-points-include=^/var$
+        - --collector.meminfo
+        - --collector.pressure
       prometheus:
         monitor:
           relabelings:
@@ -44,7 +46,7 @@ spec:
               targetLabel: node
           metricRelabelings:
             - sourceLabels: [__name__]
-              regex: node_filesystem_(avail|size)_bytes
+              regex: node_filesystem_(avail|size)_bytes|node_memory_Mem(Available|Total)_bytes|node_pressure_memory_(waiting|stalled)_seconds_total
               action: keep
       resources:
         requests:
@@ -67,7 +69,16 @@ spec:
       serviceMonitor:
         cAdvisor: false
         probes: false
-        resource: false
+        resource: true
+        resourcePath: /metrics/resource
+        resourceInterval: 30s
+        resourceMetricRelabelings:
+          - sourceLabels: [__name__]
+            regex: (node|pod)_memory_working_set_bytes
+            action: keep
+        resourceRelabelings:
+          - sourceLabels: [__metrics_path__]
+            targetLabel: metrics_path
         metricRelabelings:
           - sourceLabels: [__name__]
             regex: kubelet_volume_stats_(available|capacity)_bytes

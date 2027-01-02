@@ -1,0 +1,43 @@
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: talos-node-memory
+  labels:
+    prometheus: kube-prometheus-stack
+spec:
+  groups:
+    - name: talos-node-memory
+      rules:
+        - record: node:talos_memory_full_stall_ratio:rate2m
+          expr: |
+            max by (node) (
+              rate(node_pressure_memory_stalled_seconds_total{job="node-exporter"}[2m])
+            )
+        - alert: TalosNodeMemoryStalls
+          expr: node:talos_memory_full_stall_ratio:rate2m > 0.05
+          labels:
+            severity: warning
+            workload_kind: Node
+            workload: '{{ $labels.node }}'
+          annotations:
+            summary: 'All non-idle tasks on {{ $labels.node }} were stalled on memory for {{ $value | humanizePercentage }} of the last 2 minutes.'
+        - record: node_workload:longhorn_container_restarts:15m
+          expr: |
+            sum by (namespace, node, workload_kind, workload) (
+              clamp_min(
+                last_over_time(kube_pod_container_status_restarts_total{namespace="longhorn-system"}[15m])
+                - min_over_time(kube_pod_container_status_restarts_total{namespace="longhorn-system"}[15m]),
+                0
+              )
+              * on (namespace, pod, uid) group_left (workload_kind, workload)
+                namespace_pod:active_workload_info{namespace="longhorn-system",workload_kind="DaemonSet",workload=~"longhorn-manager|longhorn-csi-plugin"}
+              * on (namespace, pod, uid) group_left (node)
+                max by (namespace, pod, uid, node) (kube_pod_info{namespace="longhorn-system",node!=""})
+            )
+        - alert: LonghornNodeDaemonSetRestarted
+          expr: node_workload:longhorn_container_restarts:15m >= 1
+          labels:
+            severity: warning
+          annotations:
+            summary: '{{ $labels.workload }} on {{ $labels.node }} recorded {{ $value | printf "%.0f" }} container restart(s) in 15 minutes. Compare with node memory pressure and Talos OOM logs.'
